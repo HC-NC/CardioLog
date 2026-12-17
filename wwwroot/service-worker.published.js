@@ -15,6 +15,8 @@ const offlineAssetsExclude = [ /^service-worker\.js$/ ];
 const base = new URL('./', self.location.href).pathname;
 const baseUrl = new URL(base, self.origin);
 const manifestUrlList = self.assetsManifest.assets.map(asset => new URL(asset.url, baseUrl).href);
+// Resolve the navigation fallback against the registration scope (e.g. /CardioLog/).
+const indexUrl = new URL('index.html', self.registration.scope).href;
 
 async function onInstall(event) {
     console.info('Service worker: Install');
@@ -46,7 +48,7 @@ async function onFetch(event) {
         const shouldServeIndexHtml = event.request.mode === 'navigate'
             && !manifestUrlList.some(url => url === event.request.url);
 
-        const request = shouldServeIndexHtml ? 'index.html' : event.request;
+        const request = shouldServeIndexHtml ? indexUrl : event.request;
         const cache = await caches.open(cacheName);
         cachedResponse = await cache.match(request);
     }
@@ -60,7 +62,7 @@ async function onFetch(event) {
     } catch (error) {
         if (event.request.mode === 'navigate') {
             const cache = await caches.open(cacheName);
-            const fallback = await cache.match('index.html');
+            const fallback = await cache.match(indexUrl);
             if (fallback) {
                 return fallback;
             }

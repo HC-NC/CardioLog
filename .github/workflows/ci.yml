@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, publish, and verify output
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore CardioLog.csproj
+
+      - name: Build
+        run: dotnet build CardioLog.csproj -c Release --no-restore --warnaserror
+
+      - name: Publish
+        run: dotnet publish CardioLog.csproj -c Release --no-restore -o publish
+
+      - name: Verify published output
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test -f publish/wwwroot/index.html
+          test -f publish/wwwroot/service-worker.js
+          test -f publish/wwwroot/service-worker-assets.js
+          test -f publish/wwwroot/manifest.webmanifest
+          test -f publish/wwwroot/css/app.css
+          test -f publish/wwwroot/css/print.css
+          test -f publish/wwwroot/js/interop.js
+          test -f publish/wwwroot/lib/chart.js/Chart.min.js
+          test -f publish/wwwroot/icons/icon-192.png
+          test -f publish/wwwroot/icons/icon-512.png
+          test -f publish/wwwroot/icons/icon.svg
+
+          # The app is published at the site root; the Pages workflow rewrites this for the repository subpath.
+          grep -Fq '<base href="/" />' publish/wwwroot/index.html
+          grep -Fq 'service-worker.js' publish/wwwroot/index.html
+
+          test -n "$(find publish/wwwroot/_framework -maxdepth 1 -name 'blazor.webassembly*.js' -print -quit)"
+          test -n "$(find publish/wwwroot/_framework -maxdepth 1 -name 'dotnet*.js' -print -quit)"
+          test -n "$(find publish/wwwroot/_framework -maxdepth 1 -name '*.wasm' -print -quit)"
+          test -n "$(find publish/wwwroot/_framework -maxdepth 1 -name 'CardioLog*.wasm' -print -quit)"
+
+          # Localization is compiled into the main assembly; no satellite resource assemblies are published.
+          test -z "$(find publish/wwwroot/_framework -maxdepth 1 -type d \( -name 'en' -o -name 'ru' \) -print -quit)"
+
+          echo "Published output verified."

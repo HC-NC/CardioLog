@@ -1,0 +1,100 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Pages artifact
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore dependencies
+        run: dotnet restore CardioLog.csproj
+
+      - name: Build
+        run: dotnet build CardioLog.csproj -c Release --no-restore --warnaserror
+
+      - name: Publish
+        run: dotnet publish CardioLog.csproj -c Release --no-restore -o publish
+
+      - name: Prepare GitHub Pages output
+        shell: bash
+        env:
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
+        run: |
+          set -euo pipefail
+
+          repo_name="${REPOSITORY_NAME:-${GITHUB_REPOSITORY#*/}}"
+          base_href="/${repo_name}/"
+
+          sed -i "s|<base href=\"/\" />|<base href=\"${base_href}\" />|" publish/wwwroot/index.html
+          cp publish/wwwroot/index.html publish/wwwroot/404.html
+          touch publish/wwwroot/.nojekyll
+
+          # Publishing hashed the original index.html into service-worker-assets.js. Refresh
+          # that hash after rewriting <base href> so the service worker integrity check passes.
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          import pathlib
+          import re
+
+          root = pathlib.Path('publish/wwwroot')
+          digest = base64.b64encode(hashlib.sha256((root / 'index.html').read_bytes()).digest()).decode()
+          manifest_path = root / 'service-worker-assets.js'
+          manifest = manifest_path.read_text(encoding='utf-8')
+          manifest, count = re.subn(
+              r'("hash":\s*")[^"]+(",\s*"url":\s*"index\.html")',
+              lambda match: f'{match.group(1)}sha256-{digest}{match.group(2)}',
+              manifest)
+          if count != 1:
+              raise SystemExit(f'Expected exactly one index.html manifest entry, found {count}')
+          manifest_path.write_text(manifest, encoding='utf-8')
+          PY
+
+          grep -Fq "<base href=\"${base_href}\" />" publish/wwwroot/index.html
+          test -f publish/wwwroot/404.html
+          test -f publish/wwwroot/.nojekyll
+          echo "Pages output prepared with base path ${base_href}"
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+          include-hidden-files: true
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
