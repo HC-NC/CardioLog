@@ -1,5 +1,7 @@
 @inherits LayoutComponentBase
 @inject ILocalizationService Loc
+@inject IStorageService Storage
+@inject IJSRuntime JS
 @implements IDisposable
 
 @if (_ready)
@@ -36,16 +38,23 @@
         try
         {
             await Loc.InitializeAsync();
+
+            var settings = await Storage.GetSettingsAsync();
+            await JS.InvokeVoidAsync("cardioLog.theme.apply", NormalizeTheme(settings.Theme));
         }
         catch (Exception)
         {
-            // Keep the English fallback if local storage or JS interop is unavailable.
+            // Keep the English fallback and the Auto theme if local storage or
+            // JS interop is unavailable.
         }
         finally
         {
             _ready = true;
         }
     }
+
+    private static string NormalizeTheme(string? theme) =>
+        theme is "light" or "dark" ? theme : "auto";
 
     private void HandleLanguageChanged()
     {

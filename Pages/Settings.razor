@@ -5,6 +5,7 @@
 @inject IExportService Export
 @inject IGitHubSyncService GitHubSync
 @inject ILocalizationService Loc
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>@Loc[LocalizationKey.SettingsPageTitle]</PageTitle>
@@ -55,6 +56,38 @@ else
                 @if (_languageStatus is not null)
                 {
                     <div class="alert alert-success" role="status">@_languageStatus</div>
+                }
+            </div>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="theme-heading">
+            <div class="settings-card-heading">
+                <h2 id="theme-heading">@Loc[LocalizationKey.SettingsThemeHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsThemeSubtitle]</p>
+            </div>
+
+            <div class="settings-form">
+                <div class="field">
+                    <label for="theme">@Loc[LocalizationKey.SettingsThemeLabel]</label>
+                    <select id="theme"
+                            @key="_themeInputKey"
+                            value="@_themePreference"
+                            disabled="@_themeBusy"
+                            @onchange="OnThemeSelectedAsync">
+                        <option value="auto">@Loc[LocalizationKey.SettingsThemeAuto]</option>
+                        <option value="light">@Loc[LocalizationKey.SettingsThemeLight]</option>
+                        <option value="dark">@Loc[LocalizationKey.SettingsThemeDark]</option>
+                    </select>
+                </div>
+
+                @if (_themeError is not null)
+                {
+                    <div class="alert alert-error" role="alert">@_themeError</div>
+                }
+
+                @if (_themeStatus is not null)
+                {
+                    <div class="alert alert-success" role="status">@_themeStatus</div>
                 }
             </div>
         </section>
@@ -316,6 +349,12 @@ else
     private string? _languageStatus;
     private int _languageInputKey;
 
+    private bool _themeBusy;
+    private string _themePreference = "auto";
+    private string? _themeError;
+    private string? _themeStatus;
+    private int _themeInputKey;
+
     private string SetupShortcutName =>
         string.IsNullOrWhiteSpace(_shortcutName) ? "LogPressure" : _shortcutName.Trim();
 
@@ -332,6 +371,8 @@ else
         _settings = _settings with { Language = Loc.LanguagePreference };
         _languageError = null;
         _languageStatus = null;
+        _themeError = null;
+        _themeStatus = null;
         _thresholdError = null;
         _thresholdStatus = null;
         _shortcutError = null;
@@ -381,6 +422,7 @@ else
         _gitHubFilePath = string.IsNullOrWhiteSpace(settings.GitHubFilePath) ? "data/cardiolog.json" : settings.GitHubFilePath;
         _gitHubToken = settings.GitHubToken ?? string.Empty;
         _autoSyncGitHub = settings.AutoSyncGitHub;
+        _themePreference = NormalizeTheme(settings.Theme);
     }
 
     private async Task OnLanguageSelectedAsync(ChangeEventArgs args)
@@ -424,6 +466,65 @@ else
             _languageBusy = false;
         }
     }
+
+    private async Task OnThemeSelectedAsync(ChangeEventArgs args)
+    {
+        if (_themeBusy)
+        {
+            return;
+        }
+
+        _themePreference = NormalizeTheme(args.Value?.ToString());
+        await SaveThemeAsync();
+    }
+
+    private async Task SaveThemeAsync()
+    {
+        if (_themeBusy)
+        {
+            return;
+        }
+
+        _themeBusy = true;
+        _themeError = null;
+        _themeStatus = null;
+
+        try
+        {
+            var updated = _settings with
+            {
+                Theme = _themePreference,
+                Language = Loc.LanguagePreference
+            };
+
+            await Storage.SaveSettingsAsync(updated);
+            _settings = updated;
+
+            try
+            {
+                await JS.InvokeVoidAsync("cardioLog.theme.apply", _themePreference);
+            }
+            catch (Exception)
+            {
+                // The preference is persisted; the next load applies it again.
+            }
+
+            _themeStatus = Loc[LocalizationKey.SettingsThemeSaved];
+        }
+        catch (Exception ex)
+        {
+            _themePreference = NormalizeTheme(_settings.Theme);
+            _themeInputKey += 1;
+            _themeError = Loc.Format(LocalizationKey.SettingsThemeSaveError, ex.Message);
+        }
+        finally
+        {
+            _themeBusy = false;
+        }
+    }
+
+    private static string NormalizeTheme(string? theme) =>
+        theme is "light" or "dark" ? theme : "auto";
 
     private async Task SaveThresholdsAsync()
     {

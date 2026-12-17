@@ -406,6 +406,118 @@
 
     installNumericAutoAdvance();
 
+    // Theme ---------------------------------------------------------------
+    const themeState = {
+        preference: 'auto',
+        media: null,
+        subscribers: new Set()
+    };
+
+    const themeColors = {
+        light: '#0f766e',
+        dark: '#0b1220'
+    };
+
+    function systemPrefersDark() {
+        try {
+            return typeof window.matchMedia === 'function'
+                && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function resolveEffectiveTheme(preference) {
+        if (preference === 'light' || preference === 'dark') {
+            return preference;
+        }
+
+        return systemPrefersDark() ? 'dark' : 'light';
+    }
+
+    function updateThemeMetadata(effective) {
+        document.documentElement.setAttribute('data-theme', themeState.preference);
+
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) {
+            themeColor.setAttribute(
+                'content',
+                effective === 'dark' ? themeColors.dark : themeColors.light);
+        }
+
+        const colorScheme = document.querySelector('meta[name="color-scheme"]');
+        if (colorScheme) {
+            colorScheme.setAttribute('content', effective === 'dark' ? 'dark light' : 'light dark');
+        }
+    }
+
+    function notifyThemeSubscribers(effective) {
+        themeState.subscribers.forEach((subscriber) => {
+            try {
+                subscriber.invokeMethodAsync('OnThemeChanged', effective);
+            } catch (error) {
+                themeState.subscribers.delete(subscriber);
+            }
+        });
+    }
+
+    function handleSystemThemeChange() {
+        if (themeState.preference !== 'auto') {
+            return;
+        }
+
+        const effective = resolveEffectiveTheme('auto');
+        updateThemeMetadata(effective);
+        notifyThemeSubscribers(effective);
+    }
+
+    function syncSystemThemeListener() {
+        if (typeof window.matchMedia !== 'function') {
+            return;
+        }
+
+        if (themeState.preference === 'auto') {
+            if (!themeState.media) {
+                themeState.media = window.matchMedia('(prefers-color-scheme: dark)');
+                themeState.media.addEventListener('change', handleSystemThemeChange);
+            }
+        } else if (themeState.media) {
+            themeState.media.removeEventListener('change', handleSystemThemeChange);
+            themeState.media = null;
+        }
+    }
+
+    function applyTheme(preference) {
+        themeState.preference = preference === 'light' || preference === 'dark'
+            ? preference
+            : 'auto';
+        syncSystemThemeListener();
+
+        const effective = resolveEffectiveTheme(themeState.preference);
+        updateThemeMetadata(effective);
+        return effective;
+    }
+
+    function getEffectiveTheme() {
+        return resolveEffectiveTheme(themeState.preference);
+    }
+
+    function registerThemeSubscriber(dotNetRef) {
+        if (dotNetRef) {
+            themeState.subscribers.add(dotNetRef);
+        }
+
+        return getEffectiveTheme();
+    }
+
+    function unregisterThemeSubscriber(dotNetRef) {
+        themeState.subscribers.delete(dotNetRef);
+    }
+
+    // Keep the applied theme in sync with the initial document state.
+    syncSystemThemeListener();
+    updateThemeMetadata(resolveEffectiveTheme(themeState.preference));
+
     window.cardioLog = {
         storage: {
             initialize,
@@ -442,6 +554,12 @@
             createOrUpdate: createOrUpdateChart,
             dispose: disposeChart,
             toDataUrl: chartToDataUrl
+        },
+        theme: {
+            apply: applyTheme,
+            getEffective: getEffectiveTheme,
+            register: registerThemeSubscriber,
+            unregister: unregisterThemeSubscriber
         },
         files: {
             shareOrDownload: shareOrDownloadFile,

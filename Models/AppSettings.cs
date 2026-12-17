@@ -18,6 +18,11 @@ public sealed record AppSettings
     /// </summary>
     public string Language { get; init; } = "auto";
 
+    /// <summary>
+    /// Interface theme preference: <c>"auto"</c> (system), <c>"light"</c>, or <c>"dark"</c>.
+    /// </summary>
+    public string Theme { get; init; } = "auto";
+
     /// <summary>GitHub repository in <c>owner/repo</c> form. Reserved for Phase 2.</summary>
     public string? GitHubRepo { get; init; }
 

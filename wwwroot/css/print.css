@@ -72,6 +72,27 @@
         page-break-inside: avoid;
     }
 
+    .report-stat {
+        border-color: #cbd5e1 !important;
+        background: #f8fafc !important;
+        color: #111827 !important;
+    }
+
+    .report-stat-brand {
+        border-color: #99f6e4 !important;
+        background: #f0fdfa !important;
+    }
+
+    .report-extremes > div {
+        border-color: #cbd5e1 !important;
+    }
+
+    .report-range,
+    .report-extremes p,
+    .report-note {
+        color: #374151 !important;
+    }
+
     .report-chart-live {
         display: none !important;
     }
