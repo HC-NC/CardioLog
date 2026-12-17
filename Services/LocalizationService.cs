@@ -88,6 +88,8 @@ public sealed class LocalizationService : ILocalizationService
             [LocalizationKey.HomePulseRange] = "Pulse must be between 20 and 250 bpm.",
             [LocalizationKey.HomeSysHigher] = "Systolic must be higher than diastolic.",
             [LocalizationKey.HomeContextRequired] = "Choose a context tag.",
+            [LocalizationKey.HomeGitHubSyncSuccess] = "GitHub backup updated.",
+            [LocalizationKey.HomeGitHubSyncError] = "Saved locally. GitHub backup did not complete. {0}",
 
             [LocalizationKey.PeriodGroupAria] = "Analytics period",
             [LocalizationKey.PeriodDays7] = "7D",
@@ -348,6 +350,8 @@ public sealed class LocalizationService : ILocalizationService
             [LocalizationKey.HomePulseRange] = "Пульс должен быть от 20 до 250 уд/мин.",
             [LocalizationKey.HomeSysHigher] = "Систолическое давление должно быть выше диастолического.",
             [LocalizationKey.HomeContextRequired] = "Выберите метку контекста.",
+            [LocalizationKey.HomeGitHubSyncSuccess] = "Резервная копия в GitHub обновлена.",
+            [LocalizationKey.HomeGitHubSyncError] = "Сохранено локально. Резервная копия в GitHub не создана. {0}",
 
             [LocalizationKey.PeriodGroupAria] = "Период аналитики",
             [LocalizationKey.PeriodDays7] = "7 дн.",

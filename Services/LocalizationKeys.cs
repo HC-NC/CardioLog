@@ -79,6 +79,8 @@ public enum LocalizationKey
     HomePulseRange,
     HomeSysHigher,
     HomeContextRequired,
+    HomeGitHubSyncSuccess,
+    HomeGitHubSyncError,
 
     // Period selector
     PeriodGroupAria,

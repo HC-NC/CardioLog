@@ -220,6 +220,12 @@ h2 {
     font-size: 0.9rem;
 }
 
+.sync-status {
+    margin: 0 0 1rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
 /* Cards and alerts ------------------------------------------------------ */
 
 .card {
