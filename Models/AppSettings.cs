@@ -13,6 +13,11 @@ public sealed record AppSettings
 
     public string ShortcutName { get; init; } = "LogPressure";
 
+    /// <summary>
+    /// Interface language preference: <c>"auto"</c> (browser language), <c>"en"</c>, or <c>"ru"</c>.
+    /// </summary>
+    public string Language { get; init; } = "auto";
+
     /// <summary>GitHub repository in <c>owner/repo</c> form. Reserved for Phase 2.</summary>
     public string? GitHubRepo { get; init; }
 

@@ -420,6 +420,24 @@
         shortcuts: {
             launch: launchShortcut
         },
+        localization: {
+            getBrowserLanguage() {
+                try {
+                    if (Array.isArray(navigator.languages) && navigator.languages.length > 0) {
+                        return navigator.languages[0] || navigator.language || 'en';
+                    }
+
+                    return navigator.language || 'en';
+                } catch (error) {
+                    return 'en';
+                }
+            },
+            setDocumentLanguage(language) {
+                if (language === 'en' || language === 'ru') {
+                    document.documentElement.lang = language;
+                }
+            }
+        },
         charts: {
             createOrUpdate: createOrUpdateChart,
             dispose: disposeChart,
