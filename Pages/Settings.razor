@@ -761,13 +761,9 @@ else
 
     private void ShowSyncResult(GitHubSyncResult result, LocalizationKey completionKey)
     {
-        if (result.Succeeded)
-        {
-            SetGitHubMessage(result.Message ?? Loc[completionKey], "alert-success");
-            return;
-        }
-
-        SetGitHubMessage(result.Message ?? Loc[LocalizationKey.SettingsGitHubUnavailable], "alert-info");
+        SetGitHubMessage(
+            result.Message ?? Loc[completionKey],
+            result.Succeeded ? "alert-success" : "alert-error");
     }
 
     private void SetGitHubMessage(string message, string cssClass)

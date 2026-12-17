@@ -16,7 +16,7 @@ builder.Services.AddSingleton<IAnalyticsService, AnalyticsService>();
 builder.Services.AddSingleton<IExportService, ExportService>();
 builder.Services.AddSingleton<IStorageService, IndexedDbStorageService>();
 builder.Services.AddSingleton<IHealthBridgeService, HealthBridgeService>();
-builder.Services.AddSingleton<IGitHubSyncService, GitHubSyncService>();
+builder.Services.AddScoped<IGitHubSyncService, GitHubSyncService>();
 builder.Services.AddSingleton<ILocalizationService, LocalizationService>();
 
 await builder.Build().RunAsync();

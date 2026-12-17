@@ -98,7 +98,14 @@ CardioLog does not write to Apple Health directly. When enabled, it asks iOS to 
 6. In CardioLog, open **Settings → Apple Health Shortcuts**, enable the bridge, set the shortcut name to `LogPressure`, and save.
 7. Save a test reading. iOS may ask for permission the first time the shortcut runs; approve it and verify the sample in the Health app.
 
-The bridge is best-effort: iOS can decline custom-scheme launches, and the reading is always saved locally first. The GitHub sync controls in Settings are a Phase 2 placeholder and do not upload data yet.
+The bridge is best-effort: iOS can decline custom-scheme launches, and the reading is always saved locally first. GitHub backup is opt-in as well: configure a private repository, branch, file path, and a fine-grained token with Contents read/write permission in **Settings → GitHub Backup**. The token stays in local IndexedDB and is redacted from the uploaded JSON.
+
+## GitHub backup
+
+- **Push backup** reads the current file SHA from the GitHub Contents API and then creates or updates the configured JSON file. A missing file is created without a SHA, and an existing file is updated with its SHA so GitHub can reject conflicting writes.
+- **Pull backup** downloads the file, decodes the Base64 payload, and merges readings by ID. Existing local readings are kept, and the result reports how many new readings were added.
+- **Auto-sync** can push a fresh backup after each locally saved reading. Auto-sync runs in the background; offline entries are saved locally and are never blocked or failed by GitHub availability.
+
 
 ## Data formats
 
