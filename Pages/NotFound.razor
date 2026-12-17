@@ -1,11 +1,31 @@
 ﻿@page "/not-found"
+@inject ILocalizationService Loc
+@implements IDisposable
 
-<PageTitle>CardioLog · Not found</PageTitle>
+<PageTitle>@Loc[LocalizationKey.NotFoundPageTitle]</PageTitle>
 
 <section class="page-heading">
     <p class="eyebrow">404</p>
-    <h1>Page not found</h1>
-    <p class="subtle">That page does not exist. Return to the quick entry screen to keep logging.</p>
+    <h1>@Loc[LocalizationKey.NotFoundHeading]</h1>
+    <p class="subtle">@Loc[LocalizationKey.NotFoundSubtitle]</p>
 </section>
 
-<a class="btn btn-primary" href="">Go to quick entry</a>
+<a class="btn btn-primary" href="">@Loc[LocalizationKey.NotFoundAction]</a>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
+    }
+}

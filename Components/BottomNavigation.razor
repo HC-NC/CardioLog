@@ -1,17 +1,20 @@
-<nav class="bottom-nav" aria-label="Primary">
+@inject ILocalizationService Loc
+@implements IDisposable
+
+<nav class="bottom-nav" aria-label="@Loc[LocalizationKey.PrimaryNavigationAria]">
     <NavLink class="bottom-nav-link" href="" Match="NavLinkMatch.All">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 8v8M8 12h8" />
         </svg>
-        <span>Log</span>
+        <span>@Loc[LocalizationKey.NavLog]</span>
     </NavLink>
 
     <NavLink class="bottom-nav-link" href="analytics">
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
         </svg>
-        <span>Analytics</span>
+        <span>@Loc[LocalizationKey.NavAnalytics]</span>
     </NavLink>
 
     <NavLink class="bottom-nav-link" href="report">
@@ -19,7 +22,7 @@
             <path d="M7 3h7l5 5v13H7z" />
             <path d="M14 3v5h5M10 13h6M10 17h6" />
         </svg>
-        <span>Report</span>
+        <span>@Loc[LocalizationKey.NavReport]</span>
     </NavLink>
 
     <NavLink class="bottom-nav-link" href="settings">
@@ -28,6 +31,24 @@
             <circle cx="16" cy="7" r="2" />
             <circle cx="8" cy="17" r="2" />
         </svg>
-        <span>Settings</span>
+        <span>@Loc[LocalizationKey.NavSettings]</span>
     </NavLink>
 </nav>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
+    }
+}

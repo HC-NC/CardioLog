@@ -5,23 +5,25 @@
 @inject IAnalyticsService AnalyticsEngine
 @inject IExportService Export
 @inject IJSRuntime JS
+@inject ILocalizationService Loc
+@implements IDisposable
 
-<PageTitle>CardioLog · Report</PageTitle>
+<PageTitle>@Loc[LocalizationKey.ReportPageTitle]</PageTitle>
 
 <section class="page-heading no-print">
-    <p class="eyebrow">For your doctor</p>
-    <h1>Report &amp; export</h1>
-    <p class="subtle">Choose a date range, then print a clean A4 summary or export the raw data.</p>
+    <p class="eyebrow">@Loc[LocalizationKey.ReportEyebrow]</p>
+    <h1>@Loc[LocalizationKey.ReportHeading]</h1>
+    <p class="subtle">@Loc[LocalizationKey.ReportSubtitle]</p>
 </section>
 
 @if (_loading)
 {
-    <div class="card loading-card" aria-live="polite">Loading your report…</div>
+    <div class="card loading-card" aria-live="polite">@Loc[LocalizationKey.ReportLoading]</div>
 }
 else if (_loadError is not null)
 {
     <div class="alert alert-error" role="alert">@_loadError</div>
-    <button type="button" class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+    <button type="button" class="btn btn-primary" @onclick="LoadAsync">@Loc[LocalizationKey.CommonTryAgain]</button>
 }
 else
 {
@@ -41,27 +43,27 @@ else
                     class="btn btn-primary"
                     disabled="@(!HasReportEntries || _busy)"
                     @onclick="PrintAsync">
-                Print / Save PDF
+                @Loc[LocalizationKey.ReportPrintAction]
             </button>
             <button type="button"
                     class="btn btn-secondary"
                     disabled="@(!HasReportEntries || _busy)"
                     @onclick="ExportCsvAsync">
-                Export CSV
+                @Loc[LocalizationKey.ReportExportCsvAction]
             </button>
             <button type="button"
                     class="btn btn-secondary"
                     disabled="@(!HasReportEntries || _busy)"
                     @onclick="ExportJsonAsync">
-                Export JSON
+                @Loc[LocalizationKey.ReportExportJsonAction]
             </button>
             @if (HasReportEntries)
             {
                 <button type="button"
                         class="btn btn-secondary"
-                        title="Switch table sort order"
+                        title="@Loc[LocalizationKey.ReportSortTitle]"
                         @onclick="ToggleOrder">
-                    @(_newestFirst ? "Newest first" : "Oldest first")
+                    @(_newestFirst ? Loc[LocalizationKey.ReportNewestFirst] : Loc[LocalizationKey.ReportOldestFirst])
                 </button>
             }
         </div>
@@ -77,50 +79,50 @@ else
         <div class="alert alert-error no-print" role="alert">@_actionError</div>
     }
 
-    <article class="report-sheet" aria-label="Printable blood pressure report">
+    <article class="report-sheet" aria-label="@Loc[LocalizationKey.ReportSheetAria]">
         <header class="report-header">
             <div>
                 <p class="report-brand">CardioLog</p>
-                <h1>Blood pressure report</h1>
+                <h1>@Loc[LocalizationKey.ReportTitle]</h1>
                 <p class="report-range">@FormatRange(_analytics?.Range)</p>
             </div>
             <div class="report-meta">
-                <p>Generated @_generatedAt.ToLocalTime().ToString("MMM d, yyyy HH:mm", CultureInfo.InvariantCulture)</p>
-                <p>High threshold: @_settings.HighSysThreshold / @_settings.HighDiaThreshold mmHg</p>
+                <p>@Loc.Format(LocalizationKey.ReportGenerated, Loc.FormatDateTime(_generatedAt))</p>
+                <p>@Loc.Format(LocalizationKey.ReportHighThreshold, _settings.HighSysThreshold, _settings.HighDiaThreshold, Loc[LocalizationKey.UnitMmHg])</p>
             </div>
         </header>
 
         @if (_analytics is { } analytics && _reportEntries.Count > 0)
         {
-            <section class="report-summary" aria-label="Summary">
-                <h2>Summary</h2>
+            <section class="report-summary" aria-label="@Loc[LocalizationKey.ReportSummaryAria]">
+                <h2>@Loc[LocalizationKey.ReportSummaryHeading]</h2>
                 <div class="report-stats">
                     <div class="report-stat report-stat-brand">
-                        <span class="report-stat-label">Overall average</span>
+                        <span class="report-stat-label">@Loc[LocalizationKey.AnalyticsOverallAverage]</span>
                         <strong>@FormatPair(analytics.Overall.Sys, analytics.Overall.Dia)</strong>
-                        <span class="report-stat-unit">mmHg</span>
-                        <span class="report-stat-sub">Pulse @FormatAverage(analytics.Overall.Pulse) bpm · PP @FormatAverage(analytics.Overall.PulsePressure)</span>
+                        <span class="report-stat-unit">@Loc[LocalizationKey.UnitMmHg]</span>
+                        <span class="report-stat-sub">@Loc.Format(LocalizationKey.AnalyticsAverageSubtitle, FormatAverage(analytics.Overall.Pulse), Loc[LocalizationKey.UnitBpm], FormatAverage(analytics.Overall.PulsePressure))</span>
                     </div>
 
                     <div class="report-stat">
-                        <span class="report-stat-label">Morning / Evening average</span>
+                        <span class="report-stat-label">@Loc[LocalizationKey.ReportMorningEveningAverage]</span>
                         <strong>@FormatNullablePair(analytics.Morning) / @FormatNullablePair(analytics.Evening)</strong>
-                        <span class="report-stat-unit">mmHg</span>
+                        <span class="report-stat-unit">@Loc[LocalizationKey.UnitMmHg]</span>
                         <span class="report-stat-sub">@MorningEveningSub(analytics.Morning, analytics.Evening)</span>
                     </div>
 
                     <div class="report-stat">
-                        <span class="report-stat-label">Avg pulse pressure</span>
+                        <span class="report-stat-label">@Loc[LocalizationKey.AnalyticsAvgPulsePressure]</span>
                         <strong>@FormatAverage(analytics.Overall.PulsePressure)</strong>
-                        <span class="report-stat-unit">mmHg</span>
-                        <span class="report-stat-sub">Systolic minus diastolic</span>
+                        <span class="report-stat-unit">@Loc[LocalizationKey.UnitMmHg]</span>
+                        <span class="report-stat-sub">@Loc[LocalizationKey.AnalyticsSystolicMinusDiastolic]</span>
                     </div>
 
                     <div class="report-stat">
-                        <span class="report-stat-label">High-pressure days</span>
+                        <span class="report-stat-label">@Loc[LocalizationKey.AnalyticsHighPressureDays]</span>
                         <strong>@analytics.HighPressureDaysCount</strong>
-                        <span class="report-stat-unit">@(analytics.HighPressureDaysCount == 1 ? "day" : "days")</span>
-                        <span class="report-stat-sub">At or above @_settings.HighSysThreshold/@_settings.HighDiaThreshold mmHg</span>
+                        <span class="report-stat-unit">@Loc.Plural(analytics.HighPressureDaysCount, LocalizationKey.CountDayOne, LocalizationKey.CountDayFew, LocalizationKey.CountDayMany)</span>
+                        <span class="report-stat-sub">@Loc.Format(LocalizationKey.AnalyticsAtOrAbove, _settings.HighSysThreshold, _settings.HighDiaThreshold, Loc[LocalizationKey.UnitMmHg])</span>
                     </div>
                 </div>
 
@@ -128,19 +130,19 @@ else
                 {
                     <div class="report-extremes">
                         <div>
-                            <span class="report-stat-label">Lowest reading</span>
-                            <p>Sys @minimums.Sys · Dia @minimums.Dia · Pulse @minimums.Pulse · PP @minimums.PulsePressure</p>
+                            <span class="report-stat-label">@Loc[LocalizationKey.ReportLowestReading]</span>
+                            <p>@Loc.Format(LocalizationKey.ReportExtremes, minimums.Sys, minimums.Dia, minimums.Pulse, minimums.PulsePressure)</p>
                         </div>
                         <div>
-                            <span class="report-stat-label">Highest reading</span>
-                            <p>Sys @maximums.Sys · Dia @maximums.Dia · Pulse @maximums.Pulse · PP @maximums.PulsePressure</p>
+                            <span class="report-stat-label">@Loc[LocalizationKey.ReportHighestReading]</span>
+                            <p>@Loc.Format(LocalizationKey.ReportExtremes, maximums.Sys, maximums.Dia, maximums.Pulse, maximums.PulsePressure)</p>
                         </div>
                     </div>
                 }
             </section>
 
-            <section class="report-chart-section" aria-label="Blood pressure trend">
-                <h2>Trend</h2>
+            <section class="report-chart-section" aria-label="@Loc[LocalizationKey.ReportTrendAria]">
+                <h2>@Loc[LocalizationKey.ReportTrendHeading]</h2>
                 <div class="report-chart-live">
                     <BloodPressureChart Series="analytics.Series"
                                         Settings="_settings"
@@ -150,28 +152,28 @@ else
                 {
                     <img class="report-chart-image"
                          src="@_chartImage"
-                         alt="Blood pressure trend chart showing systolic and diastolic readings with dashed threshold lines" />
+                         alt="@Loc[LocalizationKey.ReportChartAlt]" />
                 }
             </section>
 
-            <section class="report-table-section" aria-label="Readings">
+            <section class="report-table-section" aria-label="@Loc[LocalizationKey.ReportReadingsAria]">
                 <div class="report-table-heading">
-                    <h2>Readings (@_reportEntries.Count)</h2>
-                    <span class="report-legend">High = Sys ≥ @_settings.HighSysThreshold or Dia ≥ @_settings.HighDiaThreshold mmHg</span>
+                    <h2>@Loc.Format(LocalizationKey.ReportReadingsHeading, _reportEntries.Count)</h2>
+                    <span class="report-legend">@Loc.Format(LocalizationKey.ReportLegend, _settings.HighSysThreshold, _settings.HighDiaThreshold, Loc[LocalizationKey.UnitMmHg])</span>
                 </div>
 
                 <div class="report-table-wrap">
                     <table class="report-table">
                         <thead>
                         <tr>
-                            <th scope="col">Date &amp; time</th>
-                            <th scope="col" class="num">Sys</th>
-                            <th scope="col" class="num">Dia</th>
-                            <th scope="col" class="num">Pulse</th>
-                            <th scope="col" class="num">PP</th>
-                            <th scope="col">Tag</th>
-                            <th scope="col">Marker</th>
-                            <th scope="col">Note</th>
+                            <th scope="col">@Loc[LocalizationKey.LabelDateAndTime]</th>
+                            <th scope="col" class="num">@Loc[LocalizationKey.LabelSysShort]</th>
+                            <th scope="col" class="num">@Loc[LocalizationKey.LabelDiaShort]</th>
+                            <th scope="col" class="num">@Loc[LocalizationKey.LabelPulse]</th>
+                            <th scope="col" class="num">@Loc[LocalizationKey.LabelPpShort]</th>
+                            <th scope="col">@Loc[LocalizationKey.LabelTag]</th>
+                            <th scope="col">@Loc[LocalizationKey.LabelMarker]</th>
+                            <th scope="col">@Loc[LocalizationKey.LabelNote]</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -184,10 +186,10 @@ else
                                 <td class="num @(entry.Dia >= _settings.HighDiaThreshold ? "value-high" : null)">@entry.Dia</td>
                                 <td class="num">@entry.Pulse</td>
                                 <td class="num">@entry.PulsePressure</td>
-                                <td>@entry.ContextTag</td>
+                                <td>@Loc.TranslateContextTag(entry.ContextTag)</td>
                                 <td>
                                     <span class="report-marker @(high ? "report-marker-high" : "report-marker-normal")">
-                                        @(high ? "High" : "Normal")
+                                        @Loc[high ? LocalizationKey.LabelHigh : LocalizationKey.LabelNormal]
                                     </span>
                                 </td>
                                 <td class="report-note">@(string.IsNullOrWhiteSpace(entry.Note) ? "—" : entry.Note)</td>
@@ -200,7 +202,7 @@ else
         }
         else
         {
-            <p class="report-empty">No readings in this range. Choose another period or log a reading first.</p>
+            <p class="report-empty">@Loc[LocalizationKey.ReportNoReadings]</p>
         }
     </article>
 }
@@ -229,9 +231,21 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
         _endDate = DateOnly.FromDateTime(DateTime.Now);
         _startDate = _endDate.AddDays(-29);
         await LoadAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
     }
 
     private async Task LoadAsync()
@@ -258,7 +272,7 @@ else
         {
             _analytics = null;
             _reportEntries = Array.Empty<MeasurementEntry>();
-            _loadError = $"Could not load your report data. {ex.Message}";
+            _loadError = Loc.Format(LocalizationKey.ReportLoadError, ex.Message);
         }
         finally
         {
@@ -378,7 +392,7 @@ else
             _analytics = null;
             _reportEntries = Array.Empty<MeasurementEntry>();
             _chartImage = null;
-            _actionError = $"Could not build the report. {ex.Message}";
+            _actionError = Loc.Format(LocalizationKey.ReportBuildError, ex.Message);
         }
     }
 
@@ -434,7 +448,7 @@ else
         }
         catch (Exception ex)
         {
-            _actionError = $"Could not open the print dialog. {ex.Message}";
+            _actionError = Loc.Format(LocalizationKey.ReportPrintError, ex.Message);
         }
         finally
         {
@@ -459,11 +473,16 @@ else
             var fileName = $"cardiolog-{analytics.Range.Start:yyyyMMdd}-{analytics.Range.End:yyyyMMdd}.csv";
 
             await ShareOrDownloadAsync(fileName, "text/csv", bytes);
-            _status = $"Exported {ordered.Length} reading{(ordered.Length == 1 ? string.Empty : "s")} to CSV.";
+            _status = Loc.FormatPlural(
+                ordered.Length,
+                LocalizationKey.ReportCsvExportedOne,
+                LocalizationKey.ReportCsvExportedFew,
+                LocalizationKey.ReportCsvExportedMany,
+                ordered.Length);
         }
         catch (Exception ex)
         {
-            _actionError = $"Could not export CSV. {ex.Message}";
+            _actionError = Loc.Format(LocalizationKey.ReportCsvExportError, ex.Message);
         }
         finally
         {
@@ -495,11 +514,16 @@ else
             var fileName = $"cardiolog-{analytics.Range.Start:yyyyMMdd}-{analytics.Range.End:yyyyMMdd}.json";
 
             await ShareOrDownloadAsync(fileName, "application/json", bytes);
-            _status = $"Exported {document.Measurements.Count} reading{(document.Measurements.Count == 1 ? string.Empty : "s")} to JSON.";
+            _status = Loc.FormatPlural(
+                document.Measurements.Count,
+                LocalizationKey.ReportJsonExportedOne,
+                LocalizationKey.ReportJsonExportedFew,
+                LocalizationKey.ReportJsonExportedMany,
+                document.Measurements.Count);
         }
         catch (Exception ex)
         {
-            _actionError = $"Could not export JSON. {ex.Message}";
+            _actionError = Loc.Format(LocalizationKey.ReportJsonExportError, ex.Message);
         }
         finally
         {
@@ -522,55 +546,36 @@ else
     private static DateOnly LocalDate(MeasurementEntry entry) =>
         DateOnly.FromDateTime(entry.Timestamp.ToLocalTime().DateTime);
 
-    private static string FormatAverage(double value) =>
-        value.ToString("0.#", CultureInfo.InvariantCulture);
+    private string FormatAverage(double value) =>
+        value.ToString("0.#", Loc.Culture);
 
-    private static string FormatPair(double sys, double dia) =>
+    private string FormatPair(double sys, double dia) =>
         $"{FormatAverage(sys)}/{FormatAverage(dia)}";
 
-    private static string FormatNullablePair(MetricAverage? average) =>
+    private string FormatNullablePair(MetricAverage? average) =>
         average is null ? "—" : FormatPair(average.Sys, average.Dia);
 
-    private static string MorningEveningSub(MetricAverage? morning, MetricAverage? evening)
+    private string MorningEveningSub(MetricAverage? morning, MetricAverage? evening)
     {
         if (morning is null && evening is null)
         {
-            return "No tagged morning or evening readings";
+            return Loc[LocalizationKey.ReportMorningEveningNone];
         }
 
         if (morning is null)
         {
-            return "No morning readings";
+            return Loc[LocalizationKey.ReportMorningEveningNoMorning];
         }
 
         if (evening is null)
         {
-            return "No evening readings";
+            return Loc[LocalizationKey.ReportMorningEveningNoEvening];
         }
 
-        return "Average of tagged morning and evening readings";
+        return Loc[LocalizationKey.ReportMorningEveningBoth];
     }
 
-    private static string FormatRange(DateRange? range)
-    {
-        if (range is null)
-        {
-            return "Selected period";
-        }
+    private string FormatRange(DateRange? range) => Loc.FormatDateRange(range);
 
-        if (range.Start == range.End)
-        {
-            return range.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
-        }
-
-        if (range.Start.Year == range.End.Year)
-        {
-            return $"{range.Start.ToString("MMM d", CultureInfo.InvariantCulture)} – {range.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
-        }
-
-        return $"{range.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)} – {range.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
-    }
-
-    private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("MMM d, yyyy HH:mm", CultureInfo.InvariantCulture);
+    private string FormatTimestamp(DateTimeOffset timestamp) => Loc.FormatDateTime(timestamp);
 }

@@ -32,6 +32,8 @@ public enum LocalizationKey
     LabelNote,
     LabelTag,
     LabelMarker,
+    LabelHigh,
+    LabelNormal,
     CountDayOne,
     CountDayFew,
     CountDayMany,

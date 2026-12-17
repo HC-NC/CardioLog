@@ -1,14 +1,15 @@
 ﻿@page "/"
-@using System.Globalization
 @inject IStorageService Storage
 @inject IHealthBridgeService HealthBridge
+@inject ILocalizationService Loc
+@implements IDisposable
 
-<PageTitle>CardioLog · Quick entry</PageTitle>
+<PageTitle>@Loc[LocalizationKey.HomePageTitle]</PageTitle>
 
 <section class="page-heading">
-    <p class="eyebrow">Quick entry</p>
-    <h1>Log your pressure</h1>
-    <p class="subtle">A reading takes about ten seconds. Everything stays on this device.</p>
+    <p class="eyebrow">@Loc[LocalizationKey.HomeEyebrow]</p>
+    <h1>@Loc[LocalizationKey.HomeHeading]</h1>
+    <p class="subtle">@Loc[LocalizationKey.HomeSubtitle]</p>
 </section>
 
 @if (_error is not null)
@@ -23,20 +24,20 @@
 
 @if (_loading)
 {
-    <div class="card loading-card" aria-live="polite">Loading your readings…</div>
+    <div class="card loading-card" aria-live="polite">@Loc[LocalizationKey.HomeLoading]</div>
 }
 else if (!_storageReady)
 {
     <div class="card empty-card">
-        <p>Local storage could not be opened. Check that private browsing or site-storage restrictions are not blocking IndexedDB, then try again.</p>
-        <button type="button" class="btn btn-primary" @onclick="RetryAsync">Try again</button>
+        <p>@Loc[LocalizationKey.HomeStorageUnavailable]</p>
+        <button type="button" class="btn btn-primary" @onclick="RetryAsync">@Loc[LocalizationKey.CommonTryAgain]</button>
     </div>
 }
 else
 {
     <form class="card entry-card" autocomplete="off" novalidate @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <div class="field">
-            <label for="timestamp">Date &amp; time</label>
+            <label for="timestamp">@Loc[LocalizationKey.LabelDateAndTime]</label>
             <input id="timestamp"
                    type="datetime-local"
                    step="60"
@@ -46,7 +47,7 @@ else
 
         <div class="vitals-grid" data-auto-advance-group>
             <div class="field vital-field">
-                <label for="sys">Systolic <span class="unit">mmHg</span></label>
+                <label for="sys">@Loc[LocalizationKey.LabelSystolic] <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span></label>
                 <input id="sys"
                        type="number"
                        inputmode="numeric"
@@ -63,7 +64,7 @@ else
             </div>
 
             <div class="field vital-field">
-                <label for="dia">Diastolic <span class="unit">mmHg</span></label>
+                <label for="dia">@Loc[LocalizationKey.LabelDiastolic] <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span></label>
                 <input id="dia"
                        type="number"
                        inputmode="numeric"
@@ -80,7 +81,7 @@ else
             </div>
 
             <div class="field vital-field">
-                <label for="pulse">Pulse <span class="unit">bpm</span></label>
+                <label for="pulse">@Loc[LocalizationKey.LabelPulse] <span class="unit">@Loc[LocalizationKey.UnitBpm]</span></label>
                 <input id="pulse"
                        type="number"
                        inputmode="numeric"
@@ -97,41 +98,41 @@ else
 
         <div class="field-row">
             <div class="field">
-                <label for="context">Context</label>
+                <label for="context">@Loc[LocalizationKey.LabelContext]</label>
                 <select id="context" @bind="_contextTag">
                     @foreach (var tag in ContextTags)
                     {
-                        <option value="@tag">@tag</option>
+                        <option value="@tag">@Loc.TranslateContextTag(tag)</option>
                     }
                 </select>
             </div>
 
             <div class="field">
-                <label for="note">Note <span class="optional">optional</span></label>
+                <label for="note">@Loc[LocalizationKey.LabelNote] <span class="optional">@Loc[LocalizationKey.CommonOptional]</span></label>
                 <input id="note"
                        type="text"
                        maxlength="200"
-                       placeholder="e.g. after a walk"
+                       placeholder="@Loc[LocalizationKey.HomeNotePlaceholder]"
                        autocomplete="off"
                        @bind="_note" />
             </div>
         </div>
 
         <button type="submit" class="btn btn-primary btn-save" disabled="@_saving">
-            @(_saving ? "Saving…" : "Save reading")
+            @(_saving ? Loc[LocalizationKey.CommonSaving] : Loc[LocalizationKey.HomeSaveReading])
         </button>
     </form>
 
     <section class="recent-section" aria-labelledby="recent-heading">
         <div class="section-heading">
-            <h2 id="recent-heading">Recent readings</h2>
-            <span class="subtle">Last 5</span>
+            <h2 id="recent-heading">@Loc[LocalizationKey.HomeRecentHeading]</h2>
+            <span class="subtle">@Loc[LocalizationKey.HomeRecentLimit]</span>
         </div>
 
         @if (_recent.Count == 0)
         {
             <div class="card empty-card">
-                <p>No readings yet. Your first entry will appear here.</p>
+                <p>@Loc[LocalizationKey.HomeNoReadings]</p>
             </div>
         }
         else
@@ -148,12 +149,12 @@ else
                         <div class="entry-main">
                             <div class="entry-values">
                                 <span class="bp-value">@entry.Sys<span class="slash">/</span>@entry.Dia</span>
-                                <span class="unit">mmHg</span>
-                                <span class="pulse-value">@entry.Pulse bpm</span>
+                                <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span>
+                                <span class="pulse-value">@entry.Pulse @Loc[LocalizationKey.UnitBpm]</span>
                             </div>
                             <div class="entry-meta">
                                 <span>@FormatTimestamp(entry.Timestamp)</span>
-                                <span class="tag-chip">@entry.ContextTag</span>
+                                <span class="tag-chip">@Loc.TranslateContextTag(entry.ContextTag)</span>
                             </div>
                             @if (!string.IsNullOrWhiteSpace(entry.Note))
                             {
@@ -164,7 +165,7 @@ else
                         <button type="button"
                                 class="icon-button"
                                 aria-label="@DeleteLabel(entry)"
-                                title="Delete reading"
+                                title="@Loc[LocalizationKey.HomeDeleteTitle]"
                                 @onclick="() => DeleteAsync(entry.Id)">
                             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6" />
@@ -202,8 +203,20 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
         ResetFormForNow();
         await LoadAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
     }
 
     private async Task LoadAsync()
@@ -221,7 +234,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = $"Could not open local storage. {ex.Message}";
+            _error = Loc.Format(LocalizationKey.HomeLoadError, ex.Message);
         }
         finally
         {
@@ -265,7 +278,13 @@ else
             await Storage.SaveMeasurementAsync(entry);
             await RefreshRecentAsync();
 
-            _status = $"Saved {entry.Sys}/{entry.Dia} mmHg · {entry.Pulse} bpm.";
+            _status = Loc.Format(
+                LocalizationKey.HomeSavedStatus,
+                entry.Sys,
+                entry.Dia,
+                Loc[LocalizationKey.UnitMmHg],
+                entry.Pulse,
+                Loc[LocalizationKey.UnitBpm]);
             ResetFormForNow();
 
             if (_settings.EnableHealthShortcut && !string.IsNullOrWhiteSpace(_settings.ShortcutName))
@@ -275,7 +294,7 @@ else
         }
         catch (Exception ex)
         {
-            _error = $"Could not save the reading. {ex.Message}";
+            _error = Loc.Format(LocalizationKey.HomeSaveError, ex.Message);
         }
         finally
         {
@@ -292,11 +311,11 @@ else
         {
             var deleted = await Storage.DeleteMeasurementAsync(id);
             await RefreshRecentAsync();
-            _status = deleted ? "Reading deleted." : "That reading was already removed.";
+            _status = Loc[deleted ? LocalizationKey.HomeDeletedStatus : LocalizationKey.HomeAlreadyDeletedStatus];
         }
         catch (Exception ex)
         {
-            _error = $"Could not delete the reading. {ex.Message}";
+            _error = Loc.Format(LocalizationKey.HomeDeleteError, ex.Message);
         }
     }
 
@@ -319,37 +338,37 @@ else
 
         if (_timestampLocal is not DateTime localTimestamp)
         {
-            _error = "Enter a valid date and time.";
+            _error = Loc[LocalizationKey.HomeDateTimeRequired];
             return false;
         }
 
         if (_sys is not int sys || sys < 40 || sys > 300)
         {
-            _error = "Systolic must be between 40 and 300 mmHg.";
+            _error = Loc[LocalizationKey.HomeSysRange];
             return false;
         }
 
         if (_dia is not int dia || dia < 20 || dia > 200)
         {
-            _error = "Diastolic must be between 20 and 200 mmHg.";
+            _error = Loc[LocalizationKey.HomeDiaRange];
             return false;
         }
 
         if (_pulse is not int pulse || pulse < 20 || pulse > 250)
         {
-            _error = "Pulse must be between 20 and 250 bpm.";
+            _error = Loc[LocalizationKey.HomePulseRange];
             return false;
         }
 
         if (sys <= dia)
         {
-            _error = "Systolic must be higher than diastolic.";
+            _error = Loc[LocalizationKey.HomeSysHigher];
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(_contextTag))
         {
-            _error = "Choose a context tag.";
+            _error = Loc[LocalizationKey.HomeContextRequired];
             return false;
         }
 
@@ -393,12 +412,12 @@ else
 
     private string StatusLabel(MeasurementEntry entry) =>
         IsHigh(entry)
-            ? $"At or above threshold ({_settings.HighSysThreshold}/{_settings.HighDiaThreshold})"
-            : "Below threshold";
+            ? Loc.Format(LocalizationKey.HomeStatusHigh, _settings.HighSysThreshold, _settings.HighDiaThreshold)
+            : Loc[LocalizationKey.HomeStatusNormal];
 
-    private static string FormatTimestamp(DateTimeOffset timestamp) =>
-        timestamp.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
+    private string FormatTimestamp(DateTimeOffset timestamp) =>
+        Loc.FormatShortDateTime(timestamp);
 
-    private static string DeleteLabel(MeasurementEntry entry) =>
-        $"Delete reading from {FormatTimestamp(entry.Timestamp)}";
+    private string DeleteLabel(MeasurementEntry entry) =>
+        Loc.Format(LocalizationKey.HomeDeleteReadingAria, FormatTimestamp(entry.Timestamp));
 }

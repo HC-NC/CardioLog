@@ -2,23 +2,25 @@
 @using System.Globalization
 @inject IStorageService Storage
 @inject IAnalyticsService AnalyticsEngine
+@inject ILocalizationService Loc
+@implements IDisposable
 
-<PageTitle>CardioLog · Analytics</PageTitle>
+<PageTitle>@Loc[LocalizationKey.AnalyticsPageTitle]</PageTitle>
 
 <section class="page-heading">
-    <p class="eyebrow">Insights</p>
-    <h1>Analytics</h1>
-    <p class="subtle">Averages, peaks, and trends from your local readings.</p>
+    <p class="eyebrow">@Loc[LocalizationKey.AnalyticsEyebrow]</p>
+    <h1>@Loc[LocalizationKey.AnalyticsHeading]</h1>
+    <p class="subtle">@Loc[LocalizationKey.AnalyticsSubtitle]</p>
 </section>
 
 @if (_loading)
 {
-    <div class="card loading-card" aria-live="polite">Loading your analytics…</div>
+    <div class="card loading-card" aria-live="polite">@Loc[LocalizationKey.AnalyticsLoading]</div>
 }
 else if (_loadError is not null)
 {
     <div class="alert alert-error" role="alert">@_loadError</div>
-    <button type="button" class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+    <button type="button" class="btn btn-primary" @onclick="LoadAsync">@Loc[LocalizationKey.CommonTryAgain]</button>
 }
 else
 {
@@ -36,38 +38,38 @@ else
     else if (_analytics is null || _analytics.Series.Count == 0)
     {
         <div class="card empty-card">
-            <p>No readings between @FormatRange(_analytics?.Range).</p>
-            <p>Log a reading or choose a different period to see trends.</p>
-            <a class="btn btn-primary" href="">Log a reading</a>
+            <p>@Loc.Format(LocalizationKey.AnalyticsEmptyRange, FormatRange(_analytics?.Range))</p>
+            <p>@Loc[LocalizationKey.AnalyticsEmptyHint]</p>
+            <a class="btn btn-primary" href="">@Loc[LocalizationKey.AnalyticsLogAction]</a>
         </div>
     }
     else
     {
-        <section class="metrics-grid" aria-label="Summary metrics">
-            <MetricCard Title="Overall average"
+        <section class="metrics-grid" aria-label="@Loc[LocalizationKey.AnalyticsMetricsAria]">
+            <MetricCard Title="@Loc[LocalizationKey.AnalyticsOverallAverage]"
                         Value="@FormatPair(_analytics.Overall.Sys, _analytics.Overall.Dia)"
-                        Unit="mmHg"
+                        Unit="@Loc[LocalizationKey.UnitMmHg]"
                         Subtitle="@OverallSubtitle"
                         Variant="brand"
                         CssClass="metric-wide" />
 
-            <MetricCard Title="Morning average"
+            <MetricCard Title="@Loc[LocalizationKey.AnalyticsMorningAverage]"
                         Value="@FormatNullablePair(_analytics.Morning)"
                         Unit="@AverageUnit(_analytics.Morning)"
                         Subtitle="@MorningSubtitle(_analytics.Morning)" />
 
-            <MetricCard Title="Evening average"
+            <MetricCard Title="@Loc[LocalizationKey.AnalyticsEveningAverage]"
                         Value="@FormatNullablePair(_analytics.Evening)"
                         Unit="@AverageUnit(_analytics.Evening)"
                         Subtitle="@EveningSubtitle(_analytics.Evening)" />
 
-            <MetricCard Title="Avg pulse pressure"
+            <MetricCard Title="@Loc[LocalizationKey.AnalyticsAvgPulsePressure]"
                         Value="@FormatAverage(_analytics.Overall.PulsePressure)"
-                        Unit="mmHg"
-                        Subtitle="Systolic minus diastolic"
+                        Unit="@Loc[LocalizationKey.UnitMmHg]"
+                        Subtitle="@Loc[LocalizationKey.AnalyticsSystolicMinusDiastolic]"
                         CssClass="metric-wide" />
 
-            <MetricCard Title="High-pressure days"
+            <MetricCard Title="@Loc[LocalizationKey.AnalyticsHighPressureDays]"
                         Value="@HighDaysValue"
                         Unit="@HighDaysUnit"
                         Subtitle="@ThresholdSubtitle"
@@ -76,26 +78,26 @@ else
 
             @if (_analytics.Min is { } minimums)
             {
-                <MetricCard Title="Minimums" CssClass="metric-wide">
+                <MetricCard Title="@Loc[LocalizationKey.AnalyticsMinimums]" CssClass="metric-wide">
                     <dl class="extrema-list">
                         <div class="extrema-row">
-                            <dt>Systolic</dt>
-                            <dd><strong>@minimums.Sys</strong> <span>mmHg</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelSystolic]</dt>
+                            <dd><strong>@minimums.Sys</strong> <span>@Loc[LocalizationKey.UnitMmHg]</span></dd>
                             <dd class="extrema-time">@FormatLocal(minimums.SysTimestamp)</dd>
                         </div>
                         <div class="extrema-row">
-                            <dt>Diastolic</dt>
-                            <dd><strong>@minimums.Dia</strong> <span>mmHg</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelDiastolic]</dt>
+                            <dd><strong>@minimums.Dia</strong> <span>@Loc[LocalizationKey.UnitMmHg]</span></dd>
                             <dd class="extrema-time">@FormatLocal(minimums.DiaTimestamp)</dd>
                         </div>
                         <div class="extrema-row">
-                            <dt>Pulse</dt>
-                            <dd><strong>@minimums.Pulse</strong> <span>bpm</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelPulse]</dt>
+                            <dd><strong>@minimums.Pulse</strong> <span>@Loc[LocalizationKey.UnitBpm]</span></dd>
                             <dd class="extrema-time">@FormatLocal(minimums.PulseTimestamp)</dd>
                         </div>
                         <div class="extrema-row">
-                            <dt>Pulse pressure</dt>
-                            <dd><strong>@minimums.PulsePressure</strong> <span>mmHg</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelPulsePressure]</dt>
+                            <dd><strong>@minimums.PulsePressure</strong> <span>@Loc[LocalizationKey.UnitMmHg]</span></dd>
                             <dd class="extrema-time">@FormatLocal(minimums.PulsePressureTimestamp)</dd>
                         </div>
                     </dl>
@@ -104,26 +106,26 @@ else
 
             @if (_analytics.Max is { } maximums)
             {
-                <MetricCard Title="Maximums" CssClass="metric-wide">
+                <MetricCard Title="@Loc[LocalizationKey.AnalyticsMaximums]" CssClass="metric-wide">
                     <dl class="extrema-list">
                         <div class="extrema-row">
-                            <dt>Systolic</dt>
-                            <dd><strong>@maximums.Sys</strong> <span>mmHg</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelSystolic]</dt>
+                            <dd><strong>@maximums.Sys</strong> <span>@Loc[LocalizationKey.UnitMmHg]</span></dd>
                             <dd class="extrema-time">@FormatLocal(maximums.SysTimestamp)</dd>
                         </div>
                         <div class="extrema-row">
-                            <dt>Diastolic</dt>
-                            <dd><strong>@maximums.Dia</strong> <span>mmHg</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelDiastolic]</dt>
+                            <dd><strong>@maximums.Dia</strong> <span>@Loc[LocalizationKey.UnitMmHg]</span></dd>
                             <dd class="extrema-time">@FormatLocal(maximums.DiaTimestamp)</dd>
                         </div>
                         <div class="extrema-row">
-                            <dt>Pulse</dt>
-                            <dd><strong>@maximums.Pulse</strong> <span>bpm</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelPulse]</dt>
+                            <dd><strong>@maximums.Pulse</strong> <span>@Loc[LocalizationKey.UnitBpm]</span></dd>
                             <dd class="extrema-time">@FormatLocal(maximums.PulseTimestamp)</dd>
                         </div>
                         <div class="extrema-row">
-                            <dt>Pulse pressure</dt>
-                            <dd><strong>@maximums.PulsePressure</strong> <span>mmHg</span></dd>
+                            <dt>@Loc[LocalizationKey.LabelPulsePressure]</dt>
+                            <dd><strong>@maximums.PulsePressure</strong> <span>@Loc[LocalizationKey.UnitMmHg]</span></dd>
                             <dd class="extrema-time">@FormatLocal(maximums.PulsePressureTimestamp)</dd>
                         </div>
                     </dl>
@@ -133,7 +135,7 @@ else
 
         <section class="card chart-card" aria-labelledby="chart-heading">
             <div class="section-heading">
-                <h2 id="chart-heading">Readings over time</h2>
+                <h2 id="chart-heading">@Loc[LocalizationKey.AnalyticsReadingsOverTime]</h2>
                 <span class="subtle">@FormatRange(_analytics.Range)</span>
             </div>
 
@@ -157,9 +159,21 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
         _endDate = DateOnly.FromDateTime(DateTime.Now);
         _startDate = _endDate.AddDays(-29);
         await LoadAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
     }
 
     private async Task LoadAsync()
@@ -180,7 +194,7 @@ else
         catch (Exception ex)
         {
             _analytics = null;
-            _loadError = $"Could not load your readings. {ex.Message}";
+            _loadError = Loc.Format(LocalizationKey.AnalyticsLoadError, ex.Message);
         }
         finally
         {
@@ -250,69 +264,76 @@ else
         catch (Exception ex)
         {
             _analytics = null;
-            _calculationError = $"Could not calculate analytics. {ex.Message}";
+            _calculationError = Loc.Format(LocalizationKey.AnalyticsCalculateError, ex.Message);
         }
     }
 
     private string OverallSubtitle =>
         _analytics is null
             ? string.Empty
-            : $"Pulse {FormatAverage(_analytics.Overall.Pulse)} bpm · PP {FormatAverage(_analytics.Overall.PulsePressure)}";
+            : Loc.Format(
+                LocalizationKey.AnalyticsAverageSubtitle,
+                FormatAverage(_analytics.Overall.Pulse),
+                Loc[LocalizationKey.UnitBpm],
+                FormatAverage(_analytics.Overall.PulsePressure));
 
     private string HighDaysValue =>
         _analytics?.HighPressureDaysCount.ToString(CultureInfo.InvariantCulture) ?? "0";
 
-    private string HighDaysUnit =>
-        _analytics?.HighPressureDaysCount == 1 ? "day" : "days";
+    private string HighDaysUnit
+    {
+        get
+        {
+            var count = _analytics?.HighPressureDaysCount ?? 0;
+            return Loc.Plural(
+                count,
+                LocalizationKey.CountDayOne,
+                LocalizationKey.CountDayFew,
+                LocalizationKey.CountDayMany);
+        }
+    }
 
     private string HighDaysVariant =>
         _analytics is { HighPressureDaysCount: > 0 } ? "alert" : "default";
 
     private string ThresholdSubtitle =>
-        $"At or above {_settings.HighSysThreshold}/{_settings.HighDiaThreshold} mmHg";
+        Loc.Format(
+            LocalizationKey.AnalyticsAtOrAbove,
+            _settings.HighSysThreshold,
+            _settings.HighDiaThreshold,
+            Loc[LocalizationKey.UnitMmHg]);
 
-    private static string FormatAverage(double value) =>
-        value.ToString("0.#", CultureInfo.InvariantCulture);
+    private string FormatAverage(double value) =>
+        value.ToString("0.#", Loc.Culture);
 
-    private static string FormatPair(double sys, double dia) =>
+    private string FormatPair(double sys, double dia) =>
         $"{FormatAverage(sys)} / {FormatAverage(dia)}";
 
-    private static string FormatNullablePair(MetricAverage? average) =>
+    private string FormatNullablePair(MetricAverage? average) =>
         average is null ? "—" : FormatPair(average.Sys, average.Dia);
 
-    private static string? AverageUnit(MetricAverage? average) =>
-        average is null ? null : "mmHg";
+    private string? AverageUnit(MetricAverage? average) =>
+        average is null ? null : Loc[LocalizationKey.UnitMmHg];
 
-    private static string MorningSubtitle(MetricAverage? average) =>
+    private string MorningSubtitle(MetricAverage? average) =>
         average is null
-            ? "No morning readings"
-            : $"Pulse {FormatAverage(average.Pulse)} bpm · PP {FormatAverage(average.PulsePressure)}";
+            ? Loc[LocalizationKey.AnalyticsNoMorningReadings]
+            : Loc.Format(
+                LocalizationKey.AnalyticsAverageSubtitle,
+                FormatAverage(average.Pulse),
+                Loc[LocalizationKey.UnitBpm],
+                FormatAverage(average.PulsePressure));
 
-    private static string EveningSubtitle(MetricAverage? average) =>
+    private string EveningSubtitle(MetricAverage? average) =>
         average is null
-            ? "No evening readings"
-            : $"Pulse {FormatAverage(average.Pulse)} bpm · PP {FormatAverage(average.PulsePressure)}";
+            ? Loc[LocalizationKey.AnalyticsNoEveningReadings]
+            : Loc.Format(
+                LocalizationKey.AnalyticsAverageSubtitle,
+                FormatAverage(average.Pulse),
+                Loc[LocalizationKey.UnitBpm],
+                FormatAverage(average.PulsePressure));
 
-    private static string FormatRange(DateRange? range)
-    {
-        if (range is null)
-        {
-            return "the selected period";
-        }
+    private string FormatRange(DateRange? range) => Loc.FormatDateRange(range);
 
-        if (range.Start == range.End)
-        {
-            return range.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
-        }
-
-        var startFormat = range.Start.Year == range.End.Year ? "MMM d" : "MMM d, yyyy";
-        return $"{range.Start.ToString(startFormat, CultureInfo.InvariantCulture)} – {range.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
-    }
-
-    private static string FormatLocal(DateTimeOffset timestamp)
-    {
-        var local = timestamp.ToLocalTime();
-        var format = local.Year == DateTimeOffset.Now.Year ? "MMM d, HH:mm" : "MMM d, yyyy HH:mm";
-        return local.ToString(format, CultureInfo.InvariantCulture);
-    }
+    private string FormatLocal(DateTimeOffset timestamp) => Loc.FormatContextDateTime(timestamp);
 }

@@ -15,10 +15,12 @@ public sealed class ExportService : IExportService
         new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly IJSRuntime _js;
+    private readonly ILocalizationService _localization;
 
-    public ExportService(IJSRuntime js)
+    public ExportService(IJSRuntime js, ILocalizationService localization)
     {
         _js = js;
+        _localization = localization;
     }
 
     public byte[] CreateCsv(IReadOnlyCollection<MeasurementEntry> entries)
@@ -26,7 +28,14 @@ public sealed class ExportService : IExportService
         ArgumentNullException.ThrowIfNull(entries);
 
         var builder = new StringBuilder();
-        builder.Append("Date/Time;Sys;Dia;Pulse;PulsePressure;Tag;Note\r\n");
+        builder.Append(_localization[LocalizationKey.CsvHeaderDateTime])
+            .Append(';').Append(_localization[LocalizationKey.CsvHeaderSys])
+            .Append(';').Append(_localization[LocalizationKey.CsvHeaderDia])
+            .Append(';').Append(_localization[LocalizationKey.CsvHeaderPulse])
+            .Append(';').Append(_localization[LocalizationKey.CsvHeaderPulsePressure])
+            .Append(';').Append(_localization[LocalizationKey.CsvHeaderTag])
+            .Append(';').Append(_localization[LocalizationKey.CsvHeaderNote])
+            .Append("\r\n");
 
         foreach (var entry in entries)
         {

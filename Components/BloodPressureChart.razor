@@ -1,11 +1,12 @@
 @using System.Globalization
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject ILocalizationService Loc
 
 <div class="chart-wrap">
     @if (Series.Count == 0)
     {
-        <div class="chart-empty">No readings to chart for this period.</div>
+        <div class="chart-empty">@Loc[LocalizationKey.ChartEmpty]</div>
     }
     else
     {
@@ -39,17 +40,37 @@
     private IReadOnlyList<ChartPoint>? _renderedSeries;
     private int _renderedHighSys;
     private int _renderedHighDia;
+    private string? _renderedLanguage;
 
-    private string AriaLabel =>
-        $"Blood pressure line chart with {Series.Count} reading{(Series.Count == 1 ? string.Empty : "s")}. "
-        + $"Systolic and diastolic lines, with dashed threshold lines at "
-        + $"{Settings.HighSysThreshold} over {Settings.HighDiaThreshold} mmHg.";
+    private string AriaLabel
+    {
+        get
+        {
+            var count = Series.Count;
+            return Loc.FormatPlural(
+                count,
+                LocalizationKey.ChartAriaOne,
+                LocalizationKey.ChartAriaFew,
+                LocalizationKey.ChartAriaMany,
+                count,
+                Settings.HighSysThreshold,
+                Settings.HighDiaThreshold,
+                Loc[LocalizationKey.UnitMmHg]);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
+    }
 
     protected override void OnParametersSet()
     {
         if (!ReferenceEquals(_renderedSeries, Series)
             || _renderedHighSys != Settings.HighSysThreshold
-            || _renderedHighDia != Settings.HighDiaThreshold)
+            || _renderedHighDia != Settings.HighDiaThreshold
+            || !string.Equals(_renderedLanguage, Loc.Language, StringComparison.Ordinal))
         {
             _renderedSeries = Series;
             _renderedHighSys = Settings.HighSysThreshold;
@@ -81,6 +102,7 @@
         {
             await JS.InvokeVoidAsync("cardioLog.charts.createOrUpdate", _canvas, BuildConfig());
             _chartCreated = true;
+            _renderedLanguage = Loc.Language;
 
             if (_chartError is not null)
             {
@@ -106,13 +128,20 @@
         }
         catch (Exception ex)
         {
-            _chartError = $"Chart could not be rendered. {ex.Message}";
+            _chartError = Loc.Format(LocalizationKey.ChartError, ex.Message);
             StateHasChanged();
         }
     }
 
+    private void HandleLanguageChanged()
+    {
+        _needsRender = true;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     public async ValueTask DisposeAsync()
     {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
         await DisposeChartAsync();
     }
 
@@ -144,7 +173,7 @@
     {
         var count = Series.Count;
         var labels = Series
-            .Select(point => point.Timestamp.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture))
+            .Select(point => Loc.FormatShortDateTime(point.Timestamp))
             .ToArray();
         var systolic = Series.Select(point => (double)point.Sys).ToArray();
         var diastolic = Series.Select(point => (double)point.Dia).ToArray();
@@ -161,7 +190,7 @@
                 {
                     new
                     {
-                        label = "Systolic",
+                        label = Loc[LocalizationKey.LabelSystolic],
                         data = systolic,
                         borderColor = "#0f766e",
                         backgroundColor = "rgba(15, 118, 110, 0.08)",
@@ -174,7 +203,7 @@
                     },
                     new
                     {
-                        label = "Diastolic",
+                        label = Loc[LocalizationKey.LabelDiastolic],
                         data = diastolic,
                         borderColor = "#2563eb",
                         backgroundColor = "rgba(37, 99, 235, 0.08)",
@@ -187,7 +216,7 @@
                     },
                     new
                     {
-                        label = $"Systolic threshold ({Settings.HighSysThreshold})",
+                        label = Loc.Format(LocalizationKey.ChartSystolicThreshold, Settings.HighSysThreshold),
                         data = systolicThreshold,
                         borderColor = "#dc2626",
                         borderDash = new[] { 6, 4 },
@@ -200,7 +229,7 @@
                     },
                     new
                     {
-                        label = $"Diastolic threshold ({Settings.HighDiaThreshold})",
+                        label = Loc.Format(LocalizationKey.ChartDiastolicThreshold, Settings.HighDiaThreshold),
                         data = diastolicThreshold,
                         borderColor = "#d97706",
                         borderDash = new[] { 6, 4 },
@@ -258,7 +287,7 @@
                         title = new
                         {
                             display = true,
-                            text = "mmHg",
+                            text = Loc[LocalizationKey.UnitMmHg],
                             font = new { size = 11 }
                         },
                         ticks = new { font = new { size = 11 } },

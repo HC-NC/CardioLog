@@ -1,7 +1,9 @@
 @using System.Globalization
+@inject ILocalizationService Loc
+@implements IDisposable
 
 <div class="period-selector">
-    <div class="period-chips" role="group" aria-label="Analytics period">
+    <div class="period-chips" role="group" aria-label="@Loc[LocalizationKey.PeriodGroupAria]">
         @foreach (var preset in Presets)
         {
             var isActive = !AllSelected && Period == preset.Period;
@@ -9,7 +11,7 @@
                     class="@ChipClass(isActive)"
                     aria-pressed="@AriaPressed(isActive)"
                     @onclick="() => SelectPresetAsync(preset.Period)">
-                @preset.Label
+                @Loc[preset.LabelKey]
             </button>
         }
 
@@ -17,7 +19,7 @@
                 class="@ChipClass(!AllSelected && Period == AnalyticsPeriod.Custom)"
                 aria-pressed="@AriaPressed(!AllSelected && Period == AnalyticsPeriod.Custom)"
                 @onclick="SelectCustomAsync">
-            Custom
+            @Loc[LocalizationKey.PeriodCustom]
         </button>
 
         @if (ShowAll)
@@ -26,7 +28,7 @@
                     class="@ChipClass(AllSelected)"
                     aria-pressed="@AriaPressed(AllSelected)"
                     @onclick="SelectAllAsync">
-                All
+                @Loc[LocalizationKey.PeriodAll]
             </button>
         }
     </div>
@@ -35,7 +37,7 @@
     {
         <div class="custom-range">
             <div class="field">
-                <label for="range-start">From</label>
+                <label for="range-start">@Loc[LocalizationKey.PeriodFrom]</label>
                 <input id="range-start"
                        type="date"
                        value="@StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
@@ -44,7 +46,7 @@
             </div>
 
             <div class="field">
-                <label for="range-end">To</label>
+                <label for="range-end">@Loc[LocalizationKey.PeriodTo]</label>
                 <input id="range-end"
                        type="date"
                        value="@EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
@@ -56,12 +58,12 @@
 </div>
 
 @code {
-    private static readonly (AnalyticsPeriod Period, string Label)[] Presets =
+    private static readonly (AnalyticsPeriod Period, LocalizationKey LabelKey)[] Presets =
     [
-        (AnalyticsPeriod.Days7, "7D"),
-        (AnalyticsPeriod.Days14, "14D"),
-        (AnalyticsPeriod.Days30, "30D"),
-        (AnalyticsPeriod.Days90, "90D")
+        (AnalyticsPeriod.Days7, LocalizationKey.PeriodDays7),
+        (AnalyticsPeriod.Days14, LocalizationKey.PeriodDays14),
+        (AnalyticsPeriod.Days30, LocalizationKey.PeriodDays30),
+        (AnalyticsPeriod.Days90, LocalizationKey.PeriodDays90)
     ];
 
     [Parameter] public AnalyticsPeriod Period { get; set; }
@@ -82,6 +84,22 @@
     [Parameter] public bool AllSelected { get; set; }
 
     [Parameter] public EventCallback<bool> AllSelectedChanged { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
+    }
 
     private static string ChipClass(bool active) =>
         active ? "period-chip active" : "period-chip";

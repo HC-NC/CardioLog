@@ -1,6 +1,27 @@
-<nav class="top-nav" aria-label="Primary">
-    <NavLink class="top-nav-link" href="" Match="NavLinkMatch.All">Log</NavLink>
-    <NavLink class="top-nav-link" href="analytics">Analytics</NavLink>
-    <NavLink class="top-nav-link" href="report">Report</NavLink>
-    <NavLink class="top-nav-link" href="settings">Settings</NavLink>
+@inject ILocalizationService Loc
+@implements IDisposable
+
+<nav class="top-nav" aria-label="@Loc[LocalizationKey.PrimaryNavigationAria]">
+    <NavLink class="top-nav-link" href="" Match="NavLinkMatch.All">@Loc[LocalizationKey.NavLog]</NavLink>
+    <NavLink class="top-nav-link" href="analytics">@Loc[LocalizationKey.NavAnalytics]</NavLink>
+    <NavLink class="top-nav-link" href="report">@Loc[LocalizationKey.NavReport]</NavLink>
+    <NavLink class="top-nav-link" href="settings">@Loc[LocalizationKey.NavSettings]</NavLink>
 </nav>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
+    }
+}

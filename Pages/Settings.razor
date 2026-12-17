@@ -4,37 +4,71 @@
 @inject IStorageService Storage
 @inject IExportService Export
 @inject IGitHubSyncService GitHubSync
+@inject ILocalizationService Loc
+@implements IDisposable
 
-<PageTitle>CardioLog · Settings</PageTitle>
+<PageTitle>@Loc[LocalizationKey.SettingsPageTitle]</PageTitle>
 
 <section class="page-heading">
-    <p class="eyebrow">Preferences</p>
-    <h1>Settings</h1>
-    <p class="subtle">Thresholds, Apple Shortcuts, local backups, and GitHub sync.</p>
+    <p class="eyebrow">@Loc[LocalizationKey.SettingsEyebrow]</p>
+    <h1>@Loc[LocalizationKey.SettingsHeading]</h1>
+    <p class="subtle">@Loc[LocalizationKey.SettingsSubtitle]</p>
 </section>
 
 @if (_loading)
 {
-    <div class="card loading-card" aria-live="polite">Loading your settings…</div>
+    <div class="card loading-card" aria-live="polite">@Loc[LocalizationKey.SettingsLoading]</div>
 }
 else if (_loadError is not null)
 {
     <div class="alert alert-error" role="alert">@_loadError</div>
-    <button type="button" class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+    <button type="button" class="btn btn-primary" @onclick="LoadAsync">@Loc[LocalizationKey.CommonTryAgain]</button>
 }
 else
 {
     <div class="settings-stack">
+        <section class="card settings-card" aria-labelledby="language-heading">
+            <div class="settings-card-heading">
+                <h2 id="language-heading">@Loc[LocalizationKey.SettingsLanguageHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsLanguageSubtitle]</p>
+            </div>
+
+            <div class="settings-form">
+                <div class="field">
+                    <label for="language">@Loc[LocalizationKey.SettingsLanguageLabel]</label>
+                    <select id="language"
+                            @key="_languageInputKey"
+                            value="@_languagePreference"
+                            disabled="@_languageBusy"
+                            @onchange="OnLanguageSelectedAsync">
+                        <option value="auto">@Loc[LocalizationKey.SettingsLanguageAuto]</option>
+                        <option value="en">@Loc[LocalizationKey.SettingsLanguageEnglish]</option>
+                        <option value="ru">@Loc[LocalizationKey.SettingsLanguageRussian]</option>
+                    </select>
+                </div>
+
+                @if (_languageError is not null)
+                {
+                    <div class="alert alert-error" role="alert">@_languageError</div>
+                }
+
+                @if (_languageStatus is not null)
+                {
+                    <div class="alert alert-success" role="status">@_languageStatus</div>
+                }
+            </div>
+        </section>
+
         <section class="card settings-card" aria-labelledby="threshold-heading">
             <div class="settings-card-heading">
-                <h2 id="threshold-heading">Thresholds</h2>
-                <p class="subtle">Readings at or above either threshold are flagged as high.</p>
+                <h2 id="threshold-heading">@Loc[LocalizationKey.SettingsThresholdsHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsThresholdsSubtitle]</p>
             </div>
 
             <form class="settings-form" autocomplete="off" novalidate @onsubmit="SaveThresholdsAsync" @onsubmit:preventDefault>
                 <div class="field-row">
                     <div class="field">
-                        <label for="high-sys">High systolic <span class="unit">mmHg</span></label>
+                        <label for="high-sys">@Loc[LocalizationKey.SettingsHighSysLabel] <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span></label>
                         <input id="high-sys"
                                type="number"
                                inputmode="numeric"
@@ -44,7 +78,7 @@ else
                     </div>
 
                     <div class="field">
-                        <label for="high-dia">High diastolic <span class="unit">mmHg</span></label>
+                        <label for="high-dia">@Loc[LocalizationKey.SettingsHighDiaLabel] <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span></label>
                         <input id="high-dia"
                                type="number"
                                inputmode="numeric"
@@ -66,7 +100,7 @@ else
 
                 <div>
                     <button type="submit" class="btn btn-primary" disabled="@_saving">
-                        @(_saving ? "Saving…" : "Save thresholds")
+                        @(_saving ? Loc[LocalizationKey.CommonSaving] : Loc[LocalizationKey.SettingsSaveThresholds])
                     </button>
                 </div>
             </form>
@@ -74,18 +108,18 @@ else
 
         <section class="card settings-card" aria-labelledby="health-heading">
             <div class="settings-card-heading">
-                <h2 id="health-heading">Apple Health Shortcuts</h2>
-                <p class="subtle">Send each saved reading to an iOS Shortcut after it is stored locally.</p>
+                <h2 id="health-heading">@Loc[LocalizationKey.SettingsHealthHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsHealthSubtitle]</p>
             </div>
 
             <form class="settings-form" autocomplete="off" @onsubmit="SaveShortcutAsync" @onsubmit:preventDefault>
                 <label class="checkbox-field" for="enable-shortcut">
                     <input id="enable-shortcut" type="checkbox" @bind="_enableHealthShortcut" />
-                    <span>Launch my Shortcut after saving a reading</span>
+                    <span>@Loc[LocalizationKey.SettingsEnableShortcut]</span>
                 </label>
 
                 <div class="field">
-                    <label for="shortcut-name">Shortcut name</label>
+                    <label for="shortcut-name">@Loc[LocalizationKey.SettingsShortcutNameLabel]</label>
                     <input id="shortcut-name"
                            type="text"
                            maxlength="120"
@@ -106,27 +140,27 @@ else
 
                 <div>
                     <button type="submit" class="btn btn-primary" disabled="@_saving">
-                        @(_saving ? "Saving…" : "Save shortcut settings")
+                        @(_saving ? Loc[LocalizationKey.CommonSaving] : Loc[LocalizationKey.SettingsSaveShortcut])
                     </button>
                 </div>
             </form>
 
             <details class="setup-guide">
-                <summary>How to set up the iOS Shortcut</summary>
+                <summary>@Loc[LocalizationKey.SettingsSetupSummary]</summary>
                 <ol>
-                    <li>Open <strong>Shortcuts</strong> on your iPhone and create a new shortcut named <strong>@(string.IsNullOrWhiteSpace(_shortcutName) ? "LogPressure" : _shortcutName.Trim())</strong> (or use any name and enter the same name above).</li>
-                    <li>Enable <strong>Show in Share Sheet</strong> and accept <strong>Text</strong> as input.</li>
-                    <li>The text CardioLog sends has the format <code>SYS;DIA;PULSE</code>, for example <code>120;80;72</code>. Use <strong>Split Text</strong> with the separator <code>;</code>, then read item 1, 2, and 3 with <strong>Get Item from List</strong>.</li>
-                    <li>Pass those values to <strong>Log Health Sample</strong> for blood pressure and heart rate, or append them to a note.</li>
-                    <li>Return to CardioLog, enable the toggle above, and save. CardioLog always stores the reading in IndexedDB first; the shortcut is a best-effort follow-up.</li>
+                    <li>@Loc.Format(LocalizationKey.SettingsSetupStep1, SetupShortcutName)</li>
+                    <li>@Loc[LocalizationKey.SettingsSetupStep2]</li>
+                    <li>@Loc[LocalizationKey.SettingsSetupStep3]</li>
+                    <li>@Loc[LocalizationKey.SettingsSetupStep4]</li>
+                    <li>@Loc[LocalizationKey.SettingsSetupStep5]</li>
                 </ol>
             </details>
         </section>
 
         <section class="card settings-card" aria-labelledby="backup-heading">
             <div class="settings-card-heading">
-                <h2 id="backup-heading">Backup &amp; Restore</h2>
-                <p class="subtle">Export every reading and setting as a JSON backup, or merge a previous backup into this device.</p>
+                <h2 id="backup-heading">@Loc[LocalizationKey.SettingsBackupHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsBackupSubtitle]</p>
             </div>
 
             <div class="settings-actions">
@@ -134,18 +168,18 @@ else
                         class="btn btn-primary"
                         disabled="@_backupBusy"
                         @onclick="ExportBackupAsync">
-                    @(_backupBusy ? "Working…" : "Export Full Backup (JSON)")
+                    @(_backupBusy ? Loc[LocalizationKey.CommonWorking] : Loc[LocalizationKey.SettingsExportBackup])
                 </button>
             </div>
 
             <div class="field import-field">
-                <label for="backup-import">Import JSON backup</label>
+                <label for="backup-import">@Loc[LocalizationKey.SettingsImportBackupLabel]</label>
                 <InputFile @key="_importInputKey"
                            id="backup-import"
                            class="file-input"
                            accept=".json,application/json"
                            OnChange="ImportBackupAsync" />
-                <p class="field-hint">Existing readings are kept; only readings with new IDs are added. Maximum file size 10 MB.</p>
+                <p class="field-hint">@Loc[LocalizationKey.SettingsImportBackupHint]</p>
             </div>
 
             @if (_backupError is not null)
@@ -161,13 +195,13 @@ else
 
         <section class="card settings-card" aria-labelledby="github-heading">
             <div class="settings-card-heading">
-                <h2 id="github-heading">GitHub Backup</h2>
-                <p class="subtle">Reserved for Phase 2. Settings are stored locally now; manual push and pull buttons are wired to the Phase 1 placeholder service.</p>
+                <h2 id="github-heading">@Loc[LocalizationKey.SettingsGitHubHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsGitHubSubtitle]</p>
             </div>
 
             <div class="settings-form">
                 <div class="field">
-                    <label for="github-repo">Repository <span class="optional">owner/repo</span></label>
+                    <label for="github-repo">@Loc[LocalizationKey.SettingsGitHubRepoLabel] <span class="optional">owner/repo</span></label>
                     <input id="github-repo"
                            type="text"
                            autocomplete="off"
@@ -177,7 +211,7 @@ else
 
                 <div class="field-row">
                     <div class="field">
-                        <label for="github-branch">Branch</label>
+                        <label for="github-branch">@Loc[LocalizationKey.SettingsGitHubBranchLabel]</label>
                         <input id="github-branch"
                                type="text"
                                autocomplete="off"
@@ -186,7 +220,7 @@ else
                     </div>
 
                     <div class="field">
-                        <label for="github-path">File path</label>
+                        <label for="github-path">@Loc[LocalizationKey.SettingsGitHubPathLabel]</label>
                         <input id="github-path"
                                type="text"
                                autocomplete="off"
@@ -196,18 +230,18 @@ else
                 </div>
 
                 <div class="field">
-                    <label for="github-token">Personal access token</label>
+                    <label for="github-token">@Loc[LocalizationKey.SettingsGitHubTokenLabel]</label>
                     <input id="github-token"
                            type="password"
                            autocomplete="new-password"
                            placeholder="github_pat_…"
                            @bind="_gitHubToken" />
-                    <p class="field-hint">Stored locally in IndexedDB on this device. Anyone with access to this browser profile can read it; use a fine-grained token limited to this repository.</p>
+                    <p class="field-hint">@Loc[LocalizationKey.SettingsGitHubTokenHint]</p>
                 </div>
 
                 <label class="checkbox-field" for="auto-sync">
                     <input id="auto-sync" type="checkbox" @bind="_autoSyncGitHub" />
-                    <span>Auto-sync GitHub backup in Phase 2</span>
+                    <span>@Loc[LocalizationKey.SettingsGitHubAutoSync]</span>
                 </label>
 
                 @if (_gitHubMessage is not null)
@@ -220,19 +254,19 @@ else
                             class="btn btn-secondary"
                             disabled="@_saving"
                             @onclick="SaveGitHubAsync">
-                        @(_saving ? "Saving…" : "Save GitHub settings")
+                        @(_saving ? Loc[LocalizationKey.CommonSaving] : Loc[LocalizationKey.SettingsSaveGitHub])
                     </button>
                     <button type="button"
                             class="btn btn-secondary"
                             disabled="@_gitHubBusy"
                             @onclick="PushGitHubAsync">
-                        @(_gitHubBusy ? "Working…" : "Push backup")
+                        @(_gitHubBusy ? Loc[LocalizationKey.CommonWorking] : Loc[LocalizationKey.SettingsPushBackup])
                     </button>
                     <button type="button"
                             class="btn btn-secondary"
                             disabled="@_gitHubBusy"
                             @onclick="PullGitHubAsync">
-                        @(_gitHubBusy ? "Working…" : "Pull backup")
+                        @(_gitHubBusy ? Loc[LocalizationKey.CommonWorking] : Loc[LocalizationKey.SettingsPullBackup])
                     </button>
                 </div>
             </div>
@@ -276,9 +310,41 @@ else
     private string? _gitHubMessage;
     private string _gitHubMessageClass = "alert-info";
 
+    private bool _languageBusy;
+    private string _languagePreference = "auto";
+    private string? _languageError;
+    private string? _languageStatus;
+    private int _languageInputKey;
+
+    private string SetupShortcutName =>
+        string.IsNullOrWhiteSpace(_shortcutName) ? "LogPressure" : _shortcutName.Trim();
+
     protected override async Task OnInitializedAsync()
     {
+        Loc.OnLanguageChanged += HandleLanguageChanged;
+        await Loc.InitializeAsync();
         await LoadAsync();
+    }
+
+    private void HandleLanguageChanged()
+    {
+        _languagePreference = Loc.LanguagePreference;
+        _settings = _settings with { Language = Loc.LanguagePreference };
+        _languageError = null;
+        _languageStatus = null;
+        _thresholdError = null;
+        _thresholdStatus = null;
+        _shortcutError = null;
+        _shortcutStatus = null;
+        _backupError = null;
+        _backupStatus = null;
+        _gitHubMessage = null;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Loc.OnLanguageChanged -= HandleLanguageChanged;
     }
 
     private async Task LoadAsync()
@@ -289,11 +355,13 @@ else
         try
         {
             await Storage.InitializeAsync();
+            await Loc.InitializeAsync();
             ApplySettings(await Storage.GetSettingsAsync());
+            _languagePreference = Loc.LanguagePreference;
         }
         catch (Exception ex)
         {
-            _loadError = $"Could not load your settings. {ex.Message}";
+            _loadError = Loc.Format(LocalizationKey.SettingsLoadError, ex.Message);
         }
         finally
         {
@@ -315,6 +383,48 @@ else
         _autoSyncGitHub = settings.AutoSyncGitHub;
     }
 
+    private async Task OnLanguageSelectedAsync(ChangeEventArgs args)
+    {
+        if (_languageBusy)
+        {
+            return;
+        }
+
+        _languagePreference = args.Value?.ToString() ?? "auto";
+        await SaveLanguageAsync();
+    }
+
+    private async Task SaveLanguageAsync()
+    {
+        if (_languageBusy)
+        {
+            return;
+        }
+
+        _languageBusy = true;
+        _languageError = null;
+        _languageStatus = null;
+
+        try
+        {
+            await Loc.SetLanguagePreferenceAsync(_languagePreference);
+            _languagePreference = Loc.LanguagePreference;
+            _settings = _settings with { Language = Loc.LanguagePreference };
+            _languageStatus = Loc[LocalizationKey.SettingsLanguageSaved];
+        }
+        catch (Exception ex)
+        {
+            _languagePreference = Loc.LanguagePreference;
+            _settings = _settings with { Language = Loc.LanguagePreference };
+            _languageInputKey++;
+            _languageError = Loc.Format(LocalizationKey.SettingsLanguageSaveError, ex.Message);
+        }
+        finally
+        {
+            _languageBusy = false;
+        }
+    }
+
     private async Task SaveThresholdsAsync()
     {
         if (_saving)
@@ -327,37 +437,42 @@ else
 
         if (_highSys is not int sys || sys < 70 || sys > 260)
         {
-            _thresholdError = "Systolic threshold must be between 70 and 260 mmHg.";
+            _thresholdError = Loc[LocalizationKey.SettingsThresholdSysRange];
             return;
         }
 
         if (_highDia is not int dia || dia < 40 || dia > 160)
         {
-            _thresholdError = "Diastolic threshold must be between 40 and 160 mmHg.";
+            _thresholdError = Loc[LocalizationKey.SettingsThresholdDiaRange];
             return;
         }
 
         if (dia >= sys)
         {
-            _thresholdError = "Diastolic threshold must be lower than the systolic threshold.";
+            _thresholdError = Loc[LocalizationKey.SettingsThresholdDiaLower];
             return;
         }
 
         var updated = _settings with
         {
             HighSysThreshold = sys,
-            HighDiaThreshold = dia
+            HighDiaThreshold = dia,
+            Language = Loc.LanguagePreference
         };
 
         try
         {
             await Storage.SaveSettingsAsync(updated);
             _settings = updated;
-            _thresholdStatus = $"Thresholds saved: {sys}/{dia} mmHg.";
+            _thresholdStatus = Loc.Format(
+                LocalizationKey.SettingsThresholdsSaved,
+                sys,
+                dia,
+                Loc[LocalizationKey.UnitMmHg]);
         }
         catch (Exception ex)
         {
-            _thresholdError = $"Could not save thresholds. {ex.Message}";
+            _thresholdError = Loc.Format(LocalizationKey.SettingsThresholdsSaveError, ex.Message);
         }
     }
 
@@ -374,20 +489,21 @@ else
         var name = _shortcutName.Trim();
         if (_enableHealthShortcut && string.IsNullOrWhiteSpace(name))
         {
-            _shortcutError = "Enter the name of the Apple Shortcut to launch.";
+            _shortcutError = Loc[LocalizationKey.SettingsShortcutRequired];
             return;
         }
 
         if (name.Length > 120)
         {
-            _shortcutError = "Shortcut name must be 120 characters or fewer.";
+            _shortcutError = Loc[LocalizationKey.SettingsShortcutTooLong];
             return;
         }
 
         var updated = _settings with
         {
             EnableHealthShortcut = _enableHealthShortcut,
-            ShortcutName = name
+            ShortcutName = name,
+            Language = Loc.LanguagePreference
         };
 
         try
@@ -395,12 +511,12 @@ else
             await Storage.SaveSettingsAsync(updated);
             _settings = updated;
             _shortcutStatus = _enableHealthShortcut
-                ? $"Saved. Readings will launch “{name}” after they are stored."
-                : "Saved. Shortcut launching is disabled.";
+                ? Loc.Format(LocalizationKey.SettingsShortcutSavedOn, name)
+                : Loc[LocalizationKey.SettingsShortcutSavedOff];
         }
         catch (Exception ex)
         {
-            _shortcutError = $"Could not save shortcut settings. {ex.Message}";
+            _shortcutError = Loc.Format(LocalizationKey.SettingsShortcutSaveError, ex.Message);
         }
     }
 
@@ -435,11 +551,16 @@ else
                 await Export.DownloadFileAsync(fileName, "application/json", bytes);
             }
 
-            _backupStatus = $"Exported a full backup with {entries.Count} reading{(entries.Count == 1 ? string.Empty : "s")}.";
+            _backupStatus = Loc.FormatPlural(
+                entries.Count,
+                LocalizationKey.SettingsBackupExportedOne,
+                LocalizationKey.SettingsBackupExportedFew,
+                LocalizationKey.SettingsBackupExportedMany,
+                entries.Count);
         }
         catch (Exception ex)
         {
-            _backupError = $"Could not export the backup. {ex.Message}";
+            _backupError = Loc.Format(LocalizationKey.SettingsBackupExportError, ex.Message);
         }
         finally
         {
@@ -463,7 +584,7 @@ else
             var file = args.File;
             if (file.Size > MaxImportBytes)
             {
-                _backupError = "That backup is larger than the 10 MB limit.";
+                _backupError = Loc[LocalizationKey.SettingsBackupImportTooLarge];
                 return;
             }
 
@@ -478,25 +599,28 @@ else
                 }
                 catch (JsonException)
                 {
-                    _backupError = "That file is not a valid CardioLog JSON backup.";
+                    _backupError = Loc[LocalizationKey.SettingsBackupImportInvalid];
                     return;
                 }
             }
 
             if (document is null)
             {
-                _backupError = "That file is not a valid CardioLog JSON backup.";
+                _backupError = Loc[LocalizationKey.SettingsBackupImportInvalid];
                 return;
             }
 
             var added = await Storage.ImportAndMergeAsync(document);
-            _backupStatus = added == 1
-                ? "Merged 1 new reading into your log."
-                : $"Merged {added} new readings into your log.";
+            _backupStatus = Loc.FormatPlural(
+                added,
+                LocalizationKey.SettingsBackupMergedOne,
+                LocalizationKey.SettingsBackupMergedFew,
+                LocalizationKey.SettingsBackupMergedMany,
+                added);
         }
         catch (Exception ex)
         {
-            _backupError = $"Could not import the backup. {ex.Message}";
+            _backupError = Loc.Format(LocalizationKey.SettingsBackupImportError, ex.Message);
         }
         finally
         {
@@ -514,7 +638,7 @@ else
 
         if (await SaveGitHubFieldsAsync())
         {
-            SetGitHubMessage("GitHub settings saved on this device.", "alert-success");
+            SetGitHubMessage(Loc[LocalizationKey.SettingsGitHubSaved], "alert-success");
         }
     }
 
@@ -527,13 +651,13 @@ else
 
         if (!string.IsNullOrWhiteSpace(repo) && !IsValidRepository(repo))
         {
-            SetGitHubMessage("Repository must use the owner/repo format.", "alert-error");
+            SetGitHubMessage(Loc[LocalizationKey.SettingsGitHubRepoInvalid], "alert-error");
             return false;
         }
 
         if (path.StartsWith('/') || path.Contains("..", StringComparison.Ordinal))
         {
-            SetGitHubMessage("File path must be a relative repository path.", "alert-error");
+            SetGitHubMessage(Loc[LocalizationKey.SettingsGitHubPathInvalid], "alert-error");
             return false;
         }
 
@@ -543,7 +667,8 @@ else
             GitHubBranch = branch,
             GitHubFilePath = path,
             GitHubToken = NullIfWhiteSpace(token),
-            AutoSyncGitHub = _autoSyncGitHub
+            AutoSyncGitHub = _autoSyncGitHub,
+            Language = Loc.LanguagePreference
         };
 
         _saving = true;
@@ -559,7 +684,9 @@ else
         }
         catch (Exception ex)
         {
-            SetGitHubMessage($"Could not save GitHub settings. {ex.Message}", "alert-error");
+            SetGitHubMessage(
+                Loc.Format(LocalizationKey.SettingsGitHubSaveError, ex.Message),
+                "alert-error");
             return false;
         }
         finally
@@ -581,16 +708,18 @@ else
         }
 
         _gitHubBusy = true;
-        SetGitHubMessage("Pushing backup…", "alert-info");
+        SetGitHubMessage(Loc[LocalizationKey.SettingsPushing], "alert-info");
 
         try
         {
             var result = await GitHubSync.PushBackupAsync();
-            ShowSyncResult(result, "Push");
+            ShowSyncResult(result, LocalizationKey.SettingsGitHubPushComplete);
         }
         catch (Exception ex)
         {
-            SetGitHubMessage($"GitHub push failed. {ex.Message}", "alert-error");
+            SetGitHubMessage(
+                Loc.Format(LocalizationKey.SettingsGitHubPushError, ex.Message),
+                "alert-error");
         }
         finally
         {
@@ -611,16 +740,18 @@ else
         }
 
         _gitHubBusy = true;
-        SetGitHubMessage("Pulling backup…", "alert-info");
+        SetGitHubMessage(Loc[LocalizationKey.SettingsPulling], "alert-info");
 
         try
         {
             var result = await GitHubSync.PullBackupAsync();
-            ShowSyncResult(result, "Pull");
+            ShowSyncResult(result, LocalizationKey.SettingsGitHubPullComplete);
         }
         catch (Exception ex)
         {
-            SetGitHubMessage($"GitHub pull failed. {ex.Message}", "alert-error");
+            SetGitHubMessage(
+                Loc.Format(LocalizationKey.SettingsGitHubPullError, ex.Message),
+                "alert-error");
         }
         finally
         {
@@ -628,15 +759,15 @@ else
         }
     }
 
-    private void ShowSyncResult(GitHubSyncResult result, string action)
+    private void ShowSyncResult(GitHubSyncResult result, LocalizationKey completionKey)
     {
         if (result.Succeeded)
         {
-            SetGitHubMessage(result.Message ?? $"{action} complete.", "alert-success");
+            SetGitHubMessage(result.Message ?? Loc[completionKey], "alert-success");
             return;
         }
 
-        SetGitHubMessage(result.Message ?? $"{action} is not available in Phase 1.", "alert-info");
+        SetGitHubMessage(result.Message ?? Loc[LocalizationKey.SettingsGitHubUnavailable], "alert-info");
     }
 
     private void SetGitHubMessage(string message, string cssClass)

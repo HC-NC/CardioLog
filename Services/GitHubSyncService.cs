@@ -8,18 +8,28 @@ namespace CardioLog.Services;
 /// </summary>
 public sealed class GitHubSyncService : IGitHubSyncService
 {
-    private const string PhaseTwoMessage =
-        "GitHub sync will be enabled in Phase 2.";
+    private readonly ILocalizationService _localization;
+
+    public GitHubSyncService(ILocalizationService localization)
+    {
+        _localization = localization;
+    }
 
     public Task<GitHubSyncResult> PushBackupAsync(
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(new GitHubSyncResult(false, PhaseTwoMessage, null));
+        return Task.FromResult(new GitHubSyncResult(
+            false,
+            _localization[LocalizationKey.SettingsGitHubPhaseTwoMessage],
+            null));
     }
 
     public Task<GitHubSyncResult> PullBackupAsync(
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(new GitHubSyncResult(false, PhaseTwoMessage, null));
+        return Task.FromResult(new GitHubSyncResult(
+            false,
+            _localization[LocalizationKey.SettingsGitHubPhaseTwoMessage],
+            null));
     }
 }
