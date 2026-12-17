@@ -424,3 +424,8 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# CardioLog: keep IDE folders out of source control
+.idea/
+.vscode/
+

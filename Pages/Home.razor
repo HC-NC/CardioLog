@@ -1,0 +1,404 @@
+﻿@page "/"
+@using System.Globalization
+@inject IStorageService Storage
+@inject IHealthBridgeService HealthBridge
+
+<PageTitle>CardioLog · Quick entry</PageTitle>
+
+<section class="page-heading">
+    <p class="eyebrow">Quick entry</p>
+    <h1>Log your pressure</h1>
+    <p class="subtle">A reading takes about ten seconds. Everything stays on this device.</p>
+</section>
+
+@if (_error is not null)
+{
+    <div class="alert alert-error" role="alert">@_error</div>
+}
+
+@if (_status is not null)
+{
+    <div class="alert alert-success" role="status">@_status</div>
+}
+
+@if (_loading)
+{
+    <div class="card loading-card" aria-live="polite">Loading your readings…</div>
+}
+else if (!_storageReady)
+{
+    <div class="card empty-card">
+        <p>Local storage could not be opened. Check that private browsing or site-storage restrictions are not blocking IndexedDB, then try again.</p>
+        <button type="button" class="btn btn-primary" @onclick="RetryAsync">Try again</button>
+    </div>
+}
+else
+{
+    <form class="card entry-card" autocomplete="off" novalidate @onsubmit="SaveAsync" @onsubmit:preventDefault>
+        <div class="field">
+            <label for="timestamp">Date &amp; time</label>
+            <input id="timestamp"
+                   type="datetime-local"
+                   step="60"
+                   @bind="_timestampLocal"
+                   @bind:format="yyyy-MM-ddTHH:mm" />
+        </div>
+
+        <div class="vitals-grid" data-auto-advance-group>
+            <div class="field vital-field">
+                <label for="sys">Systolic <span class="unit">mmHg</span></label>
+                <input id="sys"
+                       type="number"
+                       inputmode="numeric"
+                       pattern="[0-9]*"
+                       min="40"
+                       max="300"
+                       placeholder="120"
+                       enterkeyhint="next"
+                       autocomplete="off"
+                       data-auto-advance="true"
+                       data-advance-length="3"
+                       @bind="_sys"
+                       @bind:event="oninput" />
+            </div>
+
+            <div class="field vital-field">
+                <label for="dia">Diastolic <span class="unit">mmHg</span></label>
+                <input id="dia"
+                       type="number"
+                       inputmode="numeric"
+                       pattern="[0-9]*"
+                       min="20"
+                       max="200"
+                       placeholder="80"
+                       enterkeyhint="next"
+                       autocomplete="off"
+                       data-auto-advance="true"
+                       data-advance-length="3"
+                       @bind="_dia"
+                       @bind:event="oninput" />
+            </div>
+
+            <div class="field vital-field">
+                <label for="pulse">Pulse <span class="unit">bpm</span></label>
+                <input id="pulse"
+                       type="number"
+                       inputmode="numeric"
+                       pattern="[0-9]*"
+                       min="20"
+                       max="250"
+                       placeholder="70"
+                       enterkeyhint="done"
+                       autocomplete="off"
+                       @bind="_pulse"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        <div class="field-row">
+            <div class="field">
+                <label for="context">Context</label>
+                <select id="context" @bind="_contextTag">
+                    @foreach (var tag in ContextTags)
+                    {
+                        <option value="@tag">@tag</option>
+                    }
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="note">Note <span class="optional">optional</span></label>
+                <input id="note"
+                       type="text"
+                       maxlength="200"
+                       placeholder="e.g. after a walk"
+                       autocomplete="off"
+                       @bind="_note" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-save" disabled="@_saving">
+            @(_saving ? "Saving…" : "Save reading")
+        </button>
+    </form>
+
+    <section class="recent-section" aria-labelledby="recent-heading">
+        <div class="section-heading">
+            <h2 id="recent-heading">Recent readings</h2>
+            <span class="subtle">Last 5</span>
+        </div>
+
+        @if (_recent.Count == 0)
+        {
+            <div class="card empty-card">
+                <p>No readings yet. Your first entry will appear here.</p>
+            </div>
+        }
+        else
+        {
+            <ul class="card entry-list">
+                @foreach (var entry in _recent)
+                {
+                    <li class="entry-item">
+                        <span class="status-dot @StatusClass(entry)"
+                              role="img"
+                              aria-label="@StatusLabel(entry)"
+                              title="@StatusLabel(entry)"></span>
+
+                        <div class="entry-main">
+                            <div class="entry-values">
+                                <span class="bp-value">@entry.Sys<span class="slash">/</span>@entry.Dia</span>
+                                <span class="unit">mmHg</span>
+                                <span class="pulse-value">@entry.Pulse bpm</span>
+                            </div>
+                            <div class="entry-meta">
+                                <span>@FormatTimestamp(entry.Timestamp)</span>
+                                <span class="tag-chip">@entry.ContextTag</span>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(entry.Note))
+                            {
+                                <div class="entry-note">@entry.Note</div>
+                            }
+                        </div>
+
+                        <button type="button"
+                                class="icon-button"
+                                aria-label="@DeleteLabel(entry)"
+                                title="Delete reading"
+                                @onclick="() => DeleteAsync(entry.Id)">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6" />
+                            </svg>
+                        </button>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
+@code {
+    private const int RecentCount = 5;
+
+    private static readonly string[] ContextTags =
+        ["Morning", "Evening", "Spike", "Medication", "Other"];
+
+    private AppSettings _settings = new();
+    private IReadOnlyList<MeasurementEntry> _recent = Array.Empty<MeasurementEntry>();
+
+    private bool _loading = true;
+    private bool _storageReady;
+    private bool _saving;
+
+    private string? _error;
+    private string? _status;
+
+    private DateTime? _timestampLocal;
+    private int? _sys;
+    private int? _dia;
+    private int? _pulse;
+    private string _contextTag = "Other";
+    private string? _note;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ResetFormForNow();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _storageReady = false;
+        _error = null;
+
+        try
+        {
+            await Storage.InitializeAsync();
+            _settings = await Storage.GetSettingsAsync();
+            await RefreshRecentAsync();
+            _storageReady = true;
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not open local storage. {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task RetryAsync()
+    {
+        _status = null;
+        await LoadAsync();
+    }
+
+    private async Task RefreshRecentAsync()
+    {
+        var entries = await Storage.GetMeasurementsAsync();
+        _recent = entries
+            .OrderByDescending(entry => entry.Timestamp)
+            .Take(RecentCount)
+            .ToArray();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_saving || !_storageReady)
+        {
+            return;
+        }
+
+        _error = null;
+        _status = null;
+
+        if (!TryBuildEntry(out var entry) || entry is null)
+        {
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            await Storage.SaveMeasurementAsync(entry);
+            await RefreshRecentAsync();
+
+            _status = $"Saved {entry.Sys}/{entry.Dia} mmHg · {entry.Pulse} bpm.";
+            ResetFormForNow();
+
+            if (_settings.EnableHealthShortcut && !string.IsNullOrWhiteSpace(_settings.ShortcutName))
+            {
+                _ = TriggerShortcutAsync(entry, _settings.ShortcutName);
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not save the reading. {ex.Message}";
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        _error = null;
+        _status = null;
+
+        try
+        {
+            var deleted = await Storage.DeleteMeasurementAsync(id);
+            await RefreshRecentAsync();
+            _status = deleted ? "Reading deleted." : "That reading was already removed.";
+        }
+        catch (Exception ex)
+        {
+            _error = $"Could not delete the reading. {ex.Message}";
+        }
+    }
+
+    private async Task TriggerShortcutAsync(MeasurementEntry entry, string shortcutName)
+    {
+        try
+        {
+            await HealthBridge.LaunchShortcutAsync(shortcutName, entry);
+        }
+        catch (Exception)
+        {
+            // The Apple Shortcut is an optional post-save action and must never
+            // turn a saved reading into an error.
+        }
+    }
+
+    private bool TryBuildEntry(out MeasurementEntry? entry)
+    {
+        entry = null;
+
+        if (_timestampLocal is not DateTime localTimestamp)
+        {
+            _error = "Enter a valid date and time.";
+            return false;
+        }
+
+        if (_sys is not int sys || sys < 40 || sys > 300)
+        {
+            _error = "Systolic must be between 40 and 300 mmHg.";
+            return false;
+        }
+
+        if (_dia is not int dia || dia < 20 || dia > 200)
+        {
+            _error = "Diastolic must be between 20 and 200 mmHg.";
+            return false;
+        }
+
+        if (_pulse is not int pulse || pulse < 20 || pulse > 250)
+        {
+            _error = "Pulse must be between 20 and 250 bpm.";
+            return false;
+        }
+
+        if (sys <= dia)
+        {
+            _error = "Systolic must be higher than diastolic.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(_contextTag))
+        {
+            _error = "Choose a context tag.";
+            return false;
+        }
+
+        entry = new MeasurementEntry
+        {
+            Id = Guid.NewGuid(),
+            Timestamp = new DateTimeOffset(localTimestamp),
+            Sys = sys,
+            Dia = dia,
+            Pulse = pulse,
+            ContextTag = _contextTag,
+            Note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim()
+        };
+
+        return true;
+    }
+
+    private void ResetFormForNow()
+    {
+        var now = DateTime.Now;
+        _timestampLocal = now;
+        _sys = null;
+        _dia = null;
+        _pulse = null;
+        _note = null;
+        _contextTag = DefaultContextForHour(now.Hour);
+    }
+
+    private static string DefaultContextForHour(int hour) => hour switch
+    {
+        < 12 => "Morning",
+        > 17 => "Evening",
+        _ => "Other"
+    };
+
+    private bool IsHigh(MeasurementEntry entry) =>
+        entry.Sys > _settings.HighSysThreshold || entry.Dia > _settings.HighDiaThreshold;
+
+    private string StatusClass(MeasurementEntry entry) =>
+        IsHigh(entry) ? "status-high" : "status-normal";
+
+    private string StatusLabel(MeasurementEntry entry) =>
+        IsHigh(entry)
+            ? $"Above threshold ({_settings.HighSysThreshold}/{_settings.HighDiaThreshold})"
+            : "Within threshold";
+
+    private static string FormatTimestamp(DateTimeOffset timestamp) =>
+        timestamp.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);
+
+    private static string DeleteLabel(MeasurementEntry entry) =>
+        $"Delete reading from {FormatTimestamp(entry.Timestamp)}";
+}

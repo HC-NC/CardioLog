@@ -1,0 +1,22 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <header class="app-header">
+        <a class="brand" href="" aria-label="CardioLog home">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12h4l2.5-6 4 12 2.5-6H22" />
+                </svg>
+            </span>
+            <span class="brand-name">CardioLog</span>
+        </a>
+
+        <NavMenu />
+    </header>
+
+    <main class="app-main" id="main-content">
+        @Body
+    </main>
+
+    <BottomNavigation />
+</div>
