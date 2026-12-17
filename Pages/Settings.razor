@@ -1,13 +1,659 @@
 @page "/settings"
+@using System.Text
+@using System.Text.Json
+@inject IStorageService Storage
+@inject IExportService Export
+@inject IGitHubSyncService GitHubSync
 
 <PageTitle>CardioLog · Settings</PageTitle>
 
 <section class="page-heading">
     <p class="eyebrow">Preferences</p>
     <h1>Settings</h1>
-    <p class="subtle">Thresholds, Apple Shortcuts, and backups are coming in Milestone 3.</p>
+    <p class="subtle">Thresholds, Apple Shortcuts, local backups, and GitHub sync.</p>
 </section>
 
-<div class="card empty-card">
-    <p>CardioLog is using default thresholds of 135/85 mmHg.</p>
-</div>
+@if (_loading)
+{
+    <div class="card loading-card" aria-live="polite">Loading your settings…</div>
+}
+else if (_loadError is not null)
+{
+    <div class="alert alert-error" role="alert">@_loadError</div>
+    <button type="button" class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+}
+else
+{
+    <div class="settings-stack">
+        <section class="card settings-card" aria-labelledby="threshold-heading">
+            <div class="settings-card-heading">
+                <h2 id="threshold-heading">Thresholds</h2>
+                <p class="subtle">Readings at or above either threshold are flagged as high.</p>
+            </div>
+
+            <form class="settings-form" autocomplete="off" novalidate @onsubmit="SaveThresholdsAsync" @onsubmit:preventDefault>
+                <div class="field-row">
+                    <div class="field">
+                        <label for="high-sys">High systolic <span class="unit">mmHg</span></label>
+                        <input id="high-sys"
+                               type="number"
+                               inputmode="numeric"
+                               min="70"
+                               max="260"
+                               @bind="_highSys" />
+                    </div>
+
+                    <div class="field">
+                        <label for="high-dia">High diastolic <span class="unit">mmHg</span></label>
+                        <input id="high-dia"
+                               type="number"
+                               inputmode="numeric"
+                               min="40"
+                               max="160"
+                               @bind="_highDia" />
+                    </div>
+                </div>
+
+                @if (_thresholdError is not null)
+                {
+                    <div class="alert alert-error" role="alert">@_thresholdError</div>
+                }
+
+                @if (_thresholdStatus is not null)
+                {
+                    <div class="alert alert-success" role="status">@_thresholdStatus</div>
+                }
+
+                <div>
+                    <button type="submit" class="btn btn-primary" disabled="@_saving">
+                        @(_saving ? "Saving…" : "Save thresholds")
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="health-heading">
+            <div class="settings-card-heading">
+                <h2 id="health-heading">Apple Health Shortcuts</h2>
+                <p class="subtle">Send each saved reading to an iOS Shortcut after it is stored locally.</p>
+            </div>
+
+            <form class="settings-form" autocomplete="off" @onsubmit="SaveShortcutAsync" @onsubmit:preventDefault>
+                <label class="checkbox-field" for="enable-shortcut">
+                    <input id="enable-shortcut" type="checkbox" @bind="_enableHealthShortcut" />
+                    <span>Launch my Shortcut after saving a reading</span>
+                </label>
+
+                <div class="field">
+                    <label for="shortcut-name">Shortcut name</label>
+                    <input id="shortcut-name"
+                           type="text"
+                           maxlength="120"
+                           placeholder="LogPressure"
+                           autocomplete="off"
+                           @bind="_shortcutName" />
+                </div>
+
+                @if (_shortcutError is not null)
+                {
+                    <div class="alert alert-error" role="alert">@_shortcutError</div>
+                }
+
+                @if (_shortcutStatus is not null)
+                {
+                    <div class="alert alert-success" role="status">@_shortcutStatus</div>
+                }
+
+                <div>
+                    <button type="submit" class="btn btn-primary" disabled="@_saving">
+                        @(_saving ? "Saving…" : "Save shortcut settings")
+                    </button>
+                </div>
+            </form>
+
+            <details class="setup-guide">
+                <summary>How to set up the iOS Shortcut</summary>
+                <ol>
+                    <li>Open <strong>Shortcuts</strong> on your iPhone and create a new shortcut named <strong>@(string.IsNullOrWhiteSpace(_shortcutName) ? "LogPressure" : _shortcutName.Trim())</strong> (or use any name and enter the same name above).</li>
+                    <li>Enable <strong>Show in Share Sheet</strong> and accept <strong>Text</strong> as input.</li>
+                    <li>The text CardioLog sends has the format <code>SYS;DIA;PULSE</code>, for example <code>120;80;72</code>. Use <strong>Split Text</strong> with the separator <code>;</code>, then read item 1, 2, and 3 with <strong>Get Item from List</strong>.</li>
+                    <li>Pass those values to <strong>Log Health Sample</strong> for blood pressure and heart rate, or append them to a note.</li>
+                    <li>Return to CardioLog, enable the toggle above, and save. CardioLog always stores the reading in IndexedDB first; the shortcut is a best-effort follow-up.</li>
+                </ol>
+            </details>
+        </section>
+
+        <section class="card settings-card" aria-labelledby="backup-heading">
+            <div class="settings-card-heading">
+                <h2 id="backup-heading">Backup &amp; Restore</h2>
+                <p class="subtle">Export every reading and setting as a JSON backup, or merge a previous backup into this device.</p>
+            </div>
+
+            <div class="settings-actions">
+                <button type="button"
+                        class="btn btn-primary"
+                        disabled="@_backupBusy"
+                        @onclick="ExportBackupAsync">
+                    @(_backupBusy ? "Working…" : "Export Full Backup (JSON)")
+                </button>
+            </div>
+
+            <div class="field import-field">
+                <label for="backup-import">Import JSON backup</label>
+                <InputFile @key="_importInputKey"
+                           id="backup-import"
+                           class="file-input"
+                           accept=".json,application/json"
+                           OnChange="ImportBackupAsync" />
+                <p class="field-hint">Existing readings are kept; only readings with new IDs are added. Maximum file size 10 MB.</p>
+            </div>
+
+            @if (_backupError is not null)
+            {
+                <div class="alert alert-error" role="alert">@_backupError</div>
+            }
+
+            @if (_backupStatus is not null)
+            {
+                <div class="alert alert-success" role="status">@_backupStatus</div>
+            }
+        </section>
+
+        <section class="card settings-card" aria-labelledby="github-heading">
+            <div class="settings-card-heading">
+                <h2 id="github-heading">GitHub Backup</h2>
+                <p class="subtle">Reserved for Phase 2. Settings are stored locally now; manual push and pull buttons are wired to the Phase 1 placeholder service.</p>
+            </div>
+
+            <div class="settings-form">
+                <div class="field">
+                    <label for="github-repo">Repository <span class="optional">owner/repo</span></label>
+                    <input id="github-repo"
+                           type="text"
+                           autocomplete="off"
+                           placeholder="octocat/cardiolog-backup"
+                           @bind="_gitHubRepo" />
+                </div>
+
+                <div class="field-row">
+                    <div class="field">
+                        <label for="github-branch">Branch</label>
+                        <input id="github-branch"
+                               type="text"
+                               autocomplete="off"
+                               placeholder="main"
+                               @bind="_gitHubBranch" />
+                    </div>
+
+                    <div class="field">
+                        <label for="github-path">File path</label>
+                        <input id="github-path"
+                               type="text"
+                               autocomplete="off"
+                               placeholder="data/cardiolog.json"
+                               @bind="_gitHubFilePath" />
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="github-token">Personal access token</label>
+                    <input id="github-token"
+                           type="password"
+                           autocomplete="new-password"
+                           placeholder="github_pat_…"
+                           @bind="_gitHubToken" />
+                    <p class="field-hint">Stored locally in IndexedDB on this device. Anyone with access to this browser profile can read it; use a fine-grained token limited to this repository.</p>
+                </div>
+
+                <label class="checkbox-field" for="auto-sync">
+                    <input id="auto-sync" type="checkbox" @bind="_autoSyncGitHub" />
+                    <span>Auto-sync GitHub backup in Phase 2</span>
+                </label>
+
+                @if (_gitHubMessage is not null)
+                {
+                    <div class="alert @_gitHubMessageClass" role="status">@_gitHubMessage</div>
+                }
+
+                <div class="settings-actions">
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled="@_saving"
+                            @onclick="SaveGitHubAsync">
+                        @(_saving ? "Saving…" : "Save GitHub settings")
+                    </button>
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled="@_gitHubBusy"
+                            @onclick="PushGitHubAsync">
+                        @(_gitHubBusy ? "Working…" : "Push backup")
+                    </button>
+                    <button type="button"
+                            class="btn btn-secondary"
+                            disabled="@_gitHubBusy"
+                            @onclick="PullGitHubAsync">
+                        @(_gitHubBusy ? "Working…" : "Pull backup")
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private const long MaxImportBytes = 10 * 1024 * 1024;
+
+    private static readonly JsonSerializerOptions ImportJsonOptions =
+        new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+
+    private AppSettings _settings = new();
+
+    private bool _loading = true;
+    private bool _saving;
+    private string? _loadError;
+
+    private int? _highSys;
+    private int? _highDia;
+    private string? _thresholdError;
+    private string? _thresholdStatus;
+
+    private bool _enableHealthShortcut;
+    private string _shortcutName = string.Empty;
+    private string? _shortcutError;
+    private string? _shortcutStatus;
+
+    private bool _backupBusy;
+    private string? _backupError;
+    private string? _backupStatus;
+    private int _importInputKey;
+
+    private string _gitHubRepo = string.Empty;
+    private string _gitHubBranch = "main";
+    private string _gitHubFilePath = "data/cardiolog.json";
+    private string _gitHubToken = string.Empty;
+    private bool _autoSyncGitHub;
+    private bool _gitHubBusy;
+    private string? _gitHubMessage;
+    private string _gitHubMessageClass = "alert-info";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+
+        try
+        {
+            await Storage.InitializeAsync();
+            ApplySettings(await Storage.GetSettingsAsync());
+        }
+        catch (Exception ex)
+        {
+            _loadError = $"Could not load your settings. {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void ApplySettings(AppSettings settings)
+    {
+        _settings = settings;
+        _highSys = settings.HighSysThreshold;
+        _highDia = settings.HighDiaThreshold;
+        _enableHealthShortcut = settings.EnableHealthShortcut;
+        _shortcutName = settings.ShortcutName ?? string.Empty;
+        _gitHubRepo = settings.GitHubRepo ?? string.Empty;
+        _gitHubBranch = string.IsNullOrWhiteSpace(settings.GitHubBranch) ? "main" : settings.GitHubBranch;
+        _gitHubFilePath = string.IsNullOrWhiteSpace(settings.GitHubFilePath) ? "data/cardiolog.json" : settings.GitHubFilePath;
+        _gitHubToken = settings.GitHubToken ?? string.Empty;
+        _autoSyncGitHub = settings.AutoSyncGitHub;
+    }
+
+    private async Task SaveThresholdsAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _thresholdError = null;
+        _thresholdStatus = null;
+
+        if (_highSys is not int sys || sys < 70 || sys > 260)
+        {
+            _thresholdError = "Systolic threshold must be between 70 and 260 mmHg.";
+            return;
+        }
+
+        if (_highDia is not int dia || dia < 40 || dia > 160)
+        {
+            _thresholdError = "Diastolic threshold must be between 40 and 160 mmHg.";
+            return;
+        }
+
+        if (dia >= sys)
+        {
+            _thresholdError = "Diastolic threshold must be lower than the systolic threshold.";
+            return;
+        }
+
+        var updated = _settings with
+        {
+            HighSysThreshold = sys,
+            HighDiaThreshold = dia
+        };
+
+        try
+        {
+            await Storage.SaveSettingsAsync(updated);
+            _settings = updated;
+            _thresholdStatus = $"Thresholds saved: {sys}/{dia} mmHg.";
+        }
+        catch (Exception ex)
+        {
+            _thresholdError = $"Could not save thresholds. {ex.Message}";
+        }
+    }
+
+    private async Task SaveShortcutAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        _shortcutError = null;
+        _shortcutStatus = null;
+
+        var name = _shortcutName.Trim();
+        if (_enableHealthShortcut && string.IsNullOrWhiteSpace(name))
+        {
+            _shortcutError = "Enter the name of the Apple Shortcut to launch.";
+            return;
+        }
+
+        if (name.Length > 120)
+        {
+            _shortcutError = "Shortcut name must be 120 characters or fewer.";
+            return;
+        }
+
+        var updated = _settings with
+        {
+            EnableHealthShortcut = _enableHealthShortcut,
+            ShortcutName = name
+        };
+
+        try
+        {
+            await Storage.SaveSettingsAsync(updated);
+            _settings = updated;
+            _shortcutStatus = _enableHealthShortcut
+                ? $"Saved. Readings will launch “{name}” after they are stored."
+                : "Saved. Shortcut launching is disabled.";
+        }
+        catch (Exception ex)
+        {
+            _shortcutError = $"Could not save shortcut settings. {ex.Message}";
+        }
+    }
+
+    private async Task ExportBackupAsync()
+    {
+        if (_backupBusy)
+        {
+            return;
+        }
+
+        _backupBusy = true;
+        _backupError = null;
+        _backupStatus = null;
+
+        try
+        {
+            var entries = await Storage.GetMeasurementsAsync();
+            var document = new DataExportDocument
+            {
+                ExportedAt = DateTimeOffset.Now,
+                Measurements = entries.OrderBy(entry => entry.Timestamp).ToArray(),
+                Settings = await Storage.GetSettingsAsync()
+            };
+
+            var json = Export.CreateJson(document);
+            var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
+            var fileName = $"cardiolog-backup-{DateTime.Now:yyyyMMdd-HHmm}.json";
+
+            var handled = await Export.ShareFileAsync(fileName, "application/json", bytes);
+            if (!handled)
+            {
+                await Export.DownloadFileAsync(fileName, "application/json", bytes);
+            }
+
+            _backupStatus = $"Exported a full backup with {entries.Count} reading{(entries.Count == 1 ? string.Empty : "s")}.";
+        }
+        catch (Exception ex)
+        {
+            _backupError = $"Could not export the backup. {ex.Message}";
+        }
+        finally
+        {
+            _backupBusy = false;
+        }
+    }
+
+    private async Task ImportBackupAsync(InputFileChangeEventArgs args)
+    {
+        if (_backupBusy)
+        {
+            return;
+        }
+
+        _backupBusy = true;
+        _backupError = null;
+        _backupStatus = null;
+
+        try
+        {
+            var file = args.File;
+            if (file.Size > MaxImportBytes)
+            {
+                _backupError = "That backup is larger than the 10 MB limit.";
+                return;
+            }
+
+            DataExportDocument? document;
+            await using (var stream = file.OpenReadStream(MaxImportBytes))
+            {
+                try
+                {
+                    document = await JsonSerializer.DeserializeAsync<DataExportDocument>(
+                        stream,
+                        ImportJsonOptions);
+                }
+                catch (JsonException)
+                {
+                    _backupError = "That file is not a valid CardioLog JSON backup.";
+                    return;
+                }
+            }
+
+            if (document is null)
+            {
+                _backupError = "That file is not a valid CardioLog JSON backup.";
+                return;
+            }
+
+            var added = await Storage.ImportAndMergeAsync(document);
+            _backupStatus = added == 1
+                ? "Merged 1 new reading into your log."
+                : $"Merged {added} new readings into your log.";
+        }
+        catch (Exception ex)
+        {
+            _backupError = $"Could not import the backup. {ex.Message}";
+        }
+        finally
+        {
+            _backupBusy = false;
+            _importInputKey += 1;
+        }
+    }
+
+    private async Task SaveGitHubAsync()
+    {
+        if (_saving)
+        {
+            return;
+        }
+
+        if (await SaveGitHubFieldsAsync())
+        {
+            SetGitHubMessage("GitHub settings saved on this device.", "alert-success");
+        }
+    }
+
+    private async Task<bool> SaveGitHubFieldsAsync()
+    {
+        var repo = _gitHubRepo.Trim();
+        var branch = string.IsNullOrWhiteSpace(_gitHubBranch) ? "main" : _gitHubBranch.Trim();
+        var path = string.IsNullOrWhiteSpace(_gitHubFilePath) ? "data/cardiolog.json" : _gitHubFilePath.Trim();
+        var token = _gitHubToken.Trim();
+
+        if (!string.IsNullOrWhiteSpace(repo) && !IsValidRepository(repo))
+        {
+            SetGitHubMessage("Repository must use the owner/repo format.", "alert-error");
+            return false;
+        }
+
+        if (path.StartsWith('/') || path.Contains("..", StringComparison.Ordinal))
+        {
+            SetGitHubMessage("File path must be a relative repository path.", "alert-error");
+            return false;
+        }
+
+        var updated = _settings with
+        {
+            GitHubRepo = NullIfWhiteSpace(repo),
+            GitHubBranch = branch,
+            GitHubFilePath = path,
+            GitHubToken = NullIfWhiteSpace(token),
+            AutoSyncGitHub = _autoSyncGitHub
+        };
+
+        _saving = true;
+        try
+        {
+            await Storage.SaveSettingsAsync(updated);
+            _settings = updated;
+            _gitHubRepo = repo;
+            _gitHubBranch = branch;
+            _gitHubFilePath = path;
+            _gitHubToken = token;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            SetGitHubMessage($"Could not save GitHub settings. {ex.Message}", "alert-error");
+            return false;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task PushGitHubAsync()
+    {
+        if (_gitHubBusy || _saving)
+        {
+            return;
+        }
+
+        if (!await SaveGitHubFieldsAsync())
+        {
+            return;
+        }
+
+        _gitHubBusy = true;
+        SetGitHubMessage("Pushing backup…", "alert-info");
+
+        try
+        {
+            var result = await GitHubSync.PushBackupAsync();
+            ShowSyncResult(result, "Push");
+        }
+        catch (Exception ex)
+        {
+            SetGitHubMessage($"GitHub push failed. {ex.Message}", "alert-error");
+        }
+        finally
+        {
+            _gitHubBusy = false;
+        }
+    }
+
+    private async Task PullGitHubAsync()
+    {
+        if (_gitHubBusy || _saving)
+        {
+            return;
+        }
+
+        if (!await SaveGitHubFieldsAsync())
+        {
+            return;
+        }
+
+        _gitHubBusy = true;
+        SetGitHubMessage("Pulling backup…", "alert-info");
+
+        try
+        {
+            var result = await GitHubSync.PullBackupAsync();
+            ShowSyncResult(result, "Pull");
+        }
+        catch (Exception ex)
+        {
+            SetGitHubMessage($"GitHub pull failed. {ex.Message}", "alert-error");
+        }
+        finally
+        {
+            _gitHubBusy = false;
+        }
+    }
+
+    private void ShowSyncResult(GitHubSyncResult result, string action)
+    {
+        if (result.Succeeded)
+        {
+            SetGitHubMessage(result.Message ?? $"{action} complete.", "alert-success");
+            return;
+        }
+
+        SetGitHubMessage(result.Message ?? $"{action} is not available in Phase 1.", "alert-info");
+    }
+
+    private void SetGitHubMessage(string message, string cssClass)
+    {
+        _gitHubMessage = message;
+        _gitHubMessageClass = cssClass;
+    }
+
+    private static bool IsValidRepository(string value)
+    {
+        var parts = value.Split('/', StringSplitOptions.None);
+        return parts.Length == 2
+            && !string.IsNullOrWhiteSpace(parts[0])
+            && !string.IsNullOrWhiteSpace(parts[1])
+            && !value.Any(char.IsWhiteSpace);
+    }
+
+    private static string? NullIfWhiteSpace(string value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value;
+}

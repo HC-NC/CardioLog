@@ -9,7 +9,7 @@ namespace CardioLog.Services;
 public sealed class GitHubSyncService : IGitHubSyncService
 {
     private const string PhaseTwoMessage =
-        "GitHub backup is planned for Phase 2 and is not available yet.";
+        "GitHub sync will be enabled in Phase 2.";
 
     public Task<GitHubSyncResult> PushBackupAsync(
         CancellationToken cancellationToken = default)

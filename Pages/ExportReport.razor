@@ -1,13 +1,576 @@
 @page "/report"
+@using System.Globalization
+@using System.Text
+@inject IStorageService Storage
+@inject IAnalyticsService AnalyticsEngine
+@inject IExportService Export
+@inject IJSRuntime JS
 
 <PageTitle>CardioLog · Report</PageTitle>
 
-<section class="page-heading">
+<section class="page-heading no-print">
     <p class="eyebrow">For your doctor</p>
     <h1>Report &amp; export</h1>
-    <p class="subtle">Print layout and CSV/JSON export arrive in Milestone 3.</p>
+    <p class="subtle">Choose a date range, then print a clean A4 summary or export the raw data.</p>
 </section>
 
-<div class="card empty-card">
-    <p>Your local history will be formatted into a clean, printable summary here.</p>
-</div>
+@if (_loading)
+{
+    <div class="card loading-card" aria-live="polite">Loading your report…</div>
+}
+else if (_loadError is not null)
+{
+    <div class="alert alert-error" role="alert">@_loadError</div>
+    <button type="button" class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+}
+else
+{
+    <div class="report-controls no-print">
+        <PeriodSelector Period="_period"
+                        PeriodChanged="OnPeriodChanged"
+                        StartDate="_startDate"
+                        StartDateChanged="OnStartDateChanged"
+                        EndDate="_endDate"
+                        EndDateChanged="OnEndDateChanged"
+                        ShowAll="true"
+                        AllSelected="_allRecords"
+                        AllSelectedChanged="OnAllSelectedChanged" />
+
+        <div class="report-actions">
+            <button type="button"
+                    class="btn btn-primary"
+                    disabled="@(!HasReportEntries || _busy)"
+                    @onclick="PrintAsync">
+                Print / Save PDF
+            </button>
+            <button type="button"
+                    class="btn btn-secondary"
+                    disabled="@(!HasReportEntries || _busy)"
+                    @onclick="ExportCsvAsync">
+                Export CSV
+            </button>
+            <button type="button"
+                    class="btn btn-secondary"
+                    disabled="@(!HasReportEntries || _busy)"
+                    @onclick="ExportJsonAsync">
+                Export JSON
+            </button>
+            @if (HasReportEntries)
+            {
+                <button type="button"
+                        class="btn btn-secondary"
+                        title="Switch table sort order"
+                        @onclick="ToggleOrder">
+                    @(_newestFirst ? "Newest first" : "Oldest first")
+                </button>
+            }
+        </div>
+    </div>
+
+    @if (_status is not null)
+    {
+        <div class="alert alert-success no-print" role="status">@_status</div>
+    }
+
+    @if (_actionError is not null)
+    {
+        <div class="alert alert-error no-print" role="alert">@_actionError</div>
+    }
+
+    <article class="report-sheet" aria-label="Printable blood pressure report">
+        <header class="report-header">
+            <div>
+                <p class="report-brand">CardioLog</p>
+                <h1>Blood pressure report</h1>
+                <p class="report-range">@FormatRange(_analytics?.Range)</p>
+            </div>
+            <div class="report-meta">
+                <p>Generated @_generatedAt.ToLocalTime().ToString("MMM d, yyyy HH:mm", CultureInfo.InvariantCulture)</p>
+                <p>High threshold: @_settings.HighSysThreshold / @_settings.HighDiaThreshold mmHg</p>
+            </div>
+        </header>
+
+        @if (_analytics is { } analytics && _reportEntries.Count > 0)
+        {
+            <section class="report-summary" aria-label="Summary">
+                <h2>Summary</h2>
+                <div class="report-stats">
+                    <div class="report-stat report-stat-brand">
+                        <span class="report-stat-label">Overall average</span>
+                        <strong>@FormatPair(analytics.Overall.Sys, analytics.Overall.Dia)</strong>
+                        <span class="report-stat-unit">mmHg</span>
+                        <span class="report-stat-sub">Pulse @FormatAverage(analytics.Overall.Pulse) bpm · PP @FormatAverage(analytics.Overall.PulsePressure)</span>
+                    </div>
+
+                    <div class="report-stat">
+                        <span class="report-stat-label">Morning / Evening average</span>
+                        <strong>@FormatNullablePair(analytics.Morning) / @FormatNullablePair(analytics.Evening)</strong>
+                        <span class="report-stat-unit">mmHg</span>
+                        <span class="report-stat-sub">@MorningEveningSub(analytics.Morning, analytics.Evening)</span>
+                    </div>
+
+                    <div class="report-stat">
+                        <span class="report-stat-label">Avg pulse pressure</span>
+                        <strong>@FormatAverage(analytics.Overall.PulsePressure)</strong>
+                        <span class="report-stat-unit">mmHg</span>
+                        <span class="report-stat-sub">Systolic minus diastolic</span>
+                    </div>
+
+                    <div class="report-stat">
+                        <span class="report-stat-label">High-pressure days</span>
+                        <strong>@analytics.HighPressureDaysCount</strong>
+                        <span class="report-stat-unit">@(analytics.HighPressureDaysCount == 1 ? "day" : "days")</span>
+                        <span class="report-stat-sub">At or above @_settings.HighSysThreshold/@_settings.HighDiaThreshold mmHg</span>
+                    </div>
+                </div>
+
+                @if (analytics.Min is { } minimums && analytics.Max is { } maximums)
+                {
+                    <div class="report-extremes">
+                        <div>
+                            <span class="report-stat-label">Lowest reading</span>
+                            <p>Sys @minimums.Sys · Dia @minimums.Dia · Pulse @minimums.Pulse · PP @minimums.PulsePressure</p>
+                        </div>
+                        <div>
+                            <span class="report-stat-label">Highest reading</span>
+                            <p>Sys @maximums.Sys · Dia @maximums.Dia · Pulse @maximums.Pulse · PP @maximums.PulsePressure</p>
+                        </div>
+                    </div>
+                }
+            </section>
+
+            <section class="report-chart-section" aria-label="Blood pressure trend">
+                <h2>Trend</h2>
+                <div class="report-chart-live">
+                    <BloodPressureChart Series="analytics.Series"
+                                        Settings="_settings"
+                                        OnRendered="OnChartRendered" />
+                </div>
+                @if (_chartImage is not null)
+                {
+                    <img class="report-chart-image"
+                         src="@_chartImage"
+                         alt="Blood pressure trend chart showing systolic and diastolic readings with dashed threshold lines" />
+                }
+            </section>
+
+            <section class="report-table-section" aria-label="Readings">
+                <div class="report-table-heading">
+                    <h2>Readings (@_reportEntries.Count)</h2>
+                    <span class="report-legend">High = Sys ≥ @_settings.HighSysThreshold or Dia ≥ @_settings.HighDiaThreshold mmHg</span>
+                </div>
+
+                <div class="report-table-wrap">
+                    <table class="report-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Date &amp; time</th>
+                            <th scope="col" class="num">Sys</th>
+                            <th scope="col" class="num">Dia</th>
+                            <th scope="col" class="num">Pulse</th>
+                            <th scope="col" class="num">PP</th>
+                            <th scope="col">Tag</th>
+                            <th scope="col">Marker</th>
+                            <th scope="col">Note</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var entry in _reportEntries)
+                        {
+                            var high = IsHigh(entry);
+                            <tr class="@(high ? "report-row-high" : null)">
+                                <td>@FormatTimestamp(entry.Timestamp)</td>
+                                <td class="num @(entry.Sys >= _settings.HighSysThreshold ? "value-high" : null)">@entry.Sys</td>
+                                <td class="num @(entry.Dia >= _settings.HighDiaThreshold ? "value-high" : null)">@entry.Dia</td>
+                                <td class="num">@entry.Pulse</td>
+                                <td class="num">@entry.PulsePressure</td>
+                                <td>@entry.ContextTag</td>
+                                <td>
+                                    <span class="report-marker @(high ? "report-marker-high" : "report-marker-normal")">
+                                        @(high ? "High" : "Normal")
+                                    </span>
+                                </td>
+                                <td class="report-note">@(string.IsNullOrWhiteSpace(entry.Note) ? "—" : entry.Note)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+        else
+        {
+            <p class="report-empty">No readings in this range. Choose another period or log a reading first.</p>
+        }
+    </article>
+}
+
+@code {
+    private AnalyticsPeriod _period = AnalyticsPeriod.Days30;
+    private bool _allRecords;
+    private bool _newestFirst = true;
+    private DateOnly _startDate;
+    private DateOnly _endDate;
+
+    private AppSettings _settings = new();
+    private IReadOnlyList<MeasurementEntry> _allEntries = Array.Empty<MeasurementEntry>();
+    private PeriodAnalytics? _analytics;
+    private IReadOnlyList<MeasurementEntry> _reportEntries = Array.Empty<MeasurementEntry>();
+    private string? _chartImage;
+    private DateTimeOffset _generatedAt = DateTimeOffset.Now;
+
+    private bool _loading = true;
+    private bool _busy;
+    private string? _loadError;
+    private string? _status;
+    private string? _actionError;
+
+    private bool HasReportEntries => _analytics is not null && _reportEntries.Count > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _endDate = DateOnly.FromDateTime(DateTime.Now);
+        _startDate = _endDate.AddDays(-29);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _status = null;
+        _actionError = null;
+
+        try
+        {
+            await Storage.InitializeAsync();
+            _settings = await Storage.GetSettingsAsync();
+            _allEntries = await Storage.GetMeasurementsAsync();
+
+            if (!_allRecords)
+            {
+                SetPresetRange(_period);
+            }
+
+            Recalculate();
+        }
+        catch (Exception ex)
+        {
+            _analytics = null;
+            _reportEntries = Array.Empty<MeasurementEntry>();
+            _loadError = $"Could not load your report data. {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnPeriodChanged(AnalyticsPeriod period)
+    {
+        _period = period;
+        _allRecords = false;
+
+        if (period != AnalyticsPeriod.Custom)
+        {
+            SetPresetRange(period);
+        }
+
+        ClearActionMessages();
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private Task OnAllSelectedChanged(bool selected)
+    {
+        _allRecords = selected;
+        ClearActionMessages();
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private Task OnStartDateChanged(DateOnly startDate)
+    {
+        _startDate = startDate;
+        _allRecords = false;
+        ClearActionMessages();
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private Task OnEndDateChanged(DateOnly endDate)
+    {
+        _endDate = endDate;
+        _allRecords = false;
+        ClearActionMessages();
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private void SetPresetRange(AnalyticsPeriod period)
+    {
+        var days = period switch
+        {
+            AnalyticsPeriod.Days7 => 7,
+            AnalyticsPeriod.Days14 => 14,
+            AnalyticsPeriod.Days30 => 30,
+            AnalyticsPeriod.Days90 => 90,
+            _ => 0
+        };
+
+        if (days <= 0)
+        {
+            return;
+        }
+
+        _endDate = DateOnly.FromDateTime(DateTime.Now);
+        _startDate = _endDate.AddDays(-(days - 1));
+    }
+
+    private void ClearActionMessages()
+    {
+        _status = null;
+        _actionError = null;
+    }
+
+    private void Recalculate()
+    {
+        _actionError = null;
+
+        try
+        {
+            if (_allRecords)
+            {
+                if (_allEntries.Count == 0)
+                {
+                    _analytics = null;
+                }
+                else
+                {
+                    var localDates = _allEntries.Select(LocalDate).ToArray();
+                    var range = new DateRange(localDates.Min(), localDates.Max());
+                    _analytics = AnalyticsEngine.Calculate(
+                        _allEntries,
+                        _settings,
+                        AnalyticsPeriod.Custom,
+                        range);
+                }
+            }
+            else
+            {
+                var customRange = _period == AnalyticsPeriod.Custom
+                    ? new DateRange(_startDate, _endDate)
+                    : null;
+
+                _analytics = AnalyticsEngine.Calculate(
+                    _allEntries,
+                    _settings,
+                    _period,
+                    customRange);
+            }
+
+            _chartImage = null;
+            _generatedAt = DateTimeOffset.Now;
+            ApplyReportEntries();
+        }
+        catch (Exception ex)
+        {
+            _analytics = null;
+            _reportEntries = Array.Empty<MeasurementEntry>();
+            _chartImage = null;
+            _actionError = $"Could not build the report. {ex.Message}";
+        }
+    }
+
+    private void ApplyReportEntries()
+    {
+        if (_analytics is null)
+        {
+            _reportEntries = Array.Empty<MeasurementEntry>();
+            return;
+        }
+
+        var range = _analytics.Range;
+        var filtered = _allEntries.Where(entry =>
+        {
+            var date = LocalDate(entry);
+            return date >= range.Start && date <= range.End;
+        });
+
+        _reportEntries = (_newestFirst
+                ? filtered.OrderByDescending(entry => entry.Timestamp)
+                : filtered.OrderBy(entry => entry.Timestamp))
+            .ToArray();
+    }
+
+    private void ToggleOrder()
+    {
+        _newestFirst = !_newestFirst;
+        ApplyReportEntries();
+    }
+
+    private void OnChartRendered(string? dataUrl)
+    {
+        if (!string.Equals(_chartImage, dataUrl, StringComparison.Ordinal))
+        {
+            _chartImage = dataUrl;
+            StateHasChanged();
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        if (!HasReportEntries || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        ClearActionMessages();
+
+        try
+        {
+            await JS.InvokeVoidAsync("cardioLog.ui.print");
+        }
+        catch (Exception ex)
+        {
+            _actionError = $"Could not open the print dialog. {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ExportCsvAsync()
+    {
+        if (!HasReportEntries || _analytics is not { } analytics || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        ClearActionMessages();
+
+        try
+        {
+            var ordered = _reportEntries.OrderBy(entry => entry.Timestamp).ToArray();
+            var bytes = Export.CreateCsv(ordered);
+            var fileName = $"cardiolog-{analytics.Range.Start:yyyyMMdd}-{analytics.Range.End:yyyyMMdd}.csv";
+
+            await ShareOrDownloadAsync(fileName, "text/csv", bytes);
+            _status = $"Exported {ordered.Length} reading{(ordered.Length == 1 ? string.Empty : "s")} to CSV.";
+        }
+        catch (Exception ex)
+        {
+            _actionError = $"Could not export CSV. {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ExportJsonAsync()
+    {
+        if (!HasReportEntries || _analytics is not { } analytics || _busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        ClearActionMessages();
+
+        try
+        {
+            var document = new DataExportDocument
+            {
+                ExportedAt = DateTimeOffset.Now,
+                Measurements = _reportEntries.OrderBy(entry => entry.Timestamp).ToArray(),
+                Settings = _settings
+            };
+
+            var json = Export.CreateJson(document);
+            var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(json);
+            var fileName = $"cardiolog-{analytics.Range.Start:yyyyMMdd}-{analytics.Range.End:yyyyMMdd}.json";
+
+            await ShareOrDownloadAsync(fileName, "application/json", bytes);
+            _status = $"Exported {document.Measurements.Count} reading{(document.Measurements.Count == 1 ? string.Empty : "s")} to JSON.";
+        }
+        catch (Exception ex)
+        {
+            _actionError = $"Could not export JSON. {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task ShareOrDownloadAsync(string fileName, string contentType, byte[] contents)
+    {
+        var handled = await Export.ShareFileAsync(fileName, contentType, contents);
+        if (!handled)
+        {
+            await Export.DownloadFileAsync(fileName, contentType, contents);
+        }
+    }
+
+    private bool IsHigh(MeasurementEntry entry) =>
+        entry.Sys >= _settings.HighSysThreshold || entry.Dia >= _settings.HighDiaThreshold;
+
+    private static DateOnly LocalDate(MeasurementEntry entry) =>
+        DateOnly.FromDateTime(entry.Timestamp.ToLocalTime().DateTime);
+
+    private static string FormatAverage(double value) =>
+        value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string FormatPair(double sys, double dia) =>
+        $"{FormatAverage(sys)}/{FormatAverage(dia)}";
+
+    private static string FormatNullablePair(MetricAverage? average) =>
+        average is null ? "—" : FormatPair(average.Sys, average.Dia);
+
+    private static string MorningEveningSub(MetricAverage? morning, MetricAverage? evening)
+    {
+        if (morning is null && evening is null)
+        {
+            return "No tagged morning or evening readings";
+        }
+
+        if (morning is null)
+        {
+            return "No morning readings";
+        }
+
+        if (evening is null)
+        {
+            return "No evening readings";
+        }
+
+        return "Average of tagged morning and evening readings";
+    }
+
+    private static string FormatRange(DateRange? range)
+    {
+        if (range is null)
+        {
+            return "Selected period";
+        }
+
+        if (range.Start == range.End)
+        {
+            return range.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+        }
+
+        if (range.Start.Year == range.End.Year)
+        {
+            return $"{range.Start.ToString("MMM d", CultureInfo.InvariantCulture)} – {range.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
+        }
+
+        return $"{range.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)} – {range.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
+    }
+
+    private static string FormatTimestamp(DateTimeOffset timestamp) =>
+        timestamp.ToLocalTime().ToString("MMM d, yyyy HH:mm", CultureInfo.InvariantCulture);
+}

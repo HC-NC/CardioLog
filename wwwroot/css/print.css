@@ -1,0 +1,141 @@
+@page {
+    size: A4 portrait;
+    margin: 12mm;
+}
+
+@media print {
+    html,
+    body {
+        background: #ffffff !important;
+        color: #111827 !important;
+    }
+
+    body {
+        font-size: 10pt;
+        line-height: 1.35;
+    }
+
+    .app-header,
+    .top-nav,
+    .bottom-nav,
+    .no-print,
+    .report-controls,
+    .period-selector,
+    .page-heading,
+    button,
+    .btn,
+    #blazor-error-ui {
+        display: none !important;
+    }
+
+    .app-shell {
+        display: block;
+        min-height: auto;
+    }
+
+    .app-main {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .report-sheet {
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        background: #ffffff !important;
+        box-shadow: none !important;
+        color: #111827 !important;
+    }
+
+    .report-header {
+        border-bottom: 1.5pt solid #0f766e !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .report-summary,
+    .report-chart-section,
+    .report-table-section {
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+
+    .report-stat,
+    .report-extremes > div,
+    .report-chart-section,
+    .report-chart-image,
+    .report-table tr {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .report-chart-live {
+        display: none !important;
+    }
+
+    .report-chart-image {
+        display: block !important;
+        width: 100% !important;
+        height: auto !important;
+        max-height: 80mm !important;
+        background: #ffffff !important;
+        object-fit: contain;
+    }
+
+    .report-table-wrap {
+        overflow: visible !important;
+    }
+
+    .report-table {
+        font-size: 8.5pt;
+    }
+
+    .report-table thead {
+        display: table-header-group;
+    }
+
+    .report-table tfoot {
+        display: table-footer-group;
+    }
+
+    .report-table th,
+    .report-table td {
+        padding: 2.5pt 3pt !important;
+        border-color: #cbd5e1 !important;
+        color: #111827 !important;
+    }
+
+    .report-table .value-high {
+        color: #b91c1c !important;
+    }
+
+    .report-row-high {
+        background: #fff5f5 !important;
+    }
+
+    .report-marker {
+        border: 0.5pt solid currentColor;
+        background: transparent !important;
+    }
+
+    .report-marker-high {
+        color: #b91c1c !important;
+    }
+
+    .report-marker-normal {
+        color: #065f46 !important;
+    }
+
+    .report-note {
+        max-width: none !important;
+        color: #374151 !important;
+    }
+
+    * {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+}

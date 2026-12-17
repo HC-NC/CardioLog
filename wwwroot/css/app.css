@@ -263,6 +263,12 @@ h2 {
     color: #065f46;
 }
 
+.alert-info {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1e40af;
+}
+
 /* Quick-entry form ------------------------------------------------------ */
 
 .entry-card {
@@ -392,6 +398,18 @@ input[type="number"] {
 
 .btn-primary:hover {
     background: var(--brand-dark);
+}
+
+.btn-secondary {
+    border-color: #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+}
+
+.btn-secondary:hover {
+    border-color: var(--brand);
+    background: #f0fdfa;
+    color: var(--brand-dark);
 }
 
 .btn:disabled {
@@ -746,6 +764,387 @@ input[type="number"] {
     font-size: 0.82rem;
 }
 
+/* Settings -------------------------------------------------------------- */
+
+.settings-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.settings-card {
+    padding: 1rem;
+}
+
+.settings-card-heading {
+    margin-bottom: 0.9rem;
+}
+
+.settings-card-heading h2 {
+    margin: 0;
+}
+
+.settings-card-heading .subtle {
+    margin-top: 0.25rem;
+}
+
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+}
+
+.settings-form .alert,
+.settings-card > .alert {
+    margin: 0;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.9rem;
+}
+
+.settings-form .settings-actions {
+    margin-top: 0;
+}
+
+.checkbox-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    color: #334155;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.checkbox-field input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 20px;
+    height: 20px;
+    min-height: 0;
+    margin: 0.1rem 0 0;
+    padding: 0;
+    accent-color: var(--brand);
+    box-shadow: none;
+}
+
+.checkbox-field input[type="checkbox"]:focus {
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.2);
+}
+
+.field-hint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+.setup-guide {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--border);
+    color: #334155;
+    font-size: 0.86rem;
+}
+
+.setup-guide summary {
+    color: var(--brand-dark);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.setup-guide ol {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin: 0.65rem 0 0;
+    padding-left: 1.25rem;
+}
+
+.setup-guide code {
+    padding: 0.1rem 0.3rem;
+    border-radius: 6px;
+    background: #f1f5f9;
+    font-size: 0.82rem;
+}
+
+.import-field {
+    margin-top: 1rem;
+}
+
+.file-input {
+    min-height: 48px;
+    padding: 0.45rem;
+}
+
+.file-input::file-selector-button {
+    margin-right: 0.65rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Printable report ------------------------------------------------------ */
+
+.report-controls {
+    margin-bottom: 1rem;
+}
+
+.report-controls .period-selector {
+    margin-bottom: 0.75rem;
+}
+
+.report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.report-actions .btn {
+    min-height: 44px;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.86rem;
+}
+
+.report-sheet {
+    padding: 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #ffffff;
+    box-shadow: var(--shadow);
+    color: var(--ink);
+}
+
+.report-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 2px solid var(--brand);
+}
+
+.report-brand {
+    margin: 0 0 0.15rem;
+    color: var(--brand);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.report-header h1 {
+    font-size: 1.45rem;
+}
+
+.report-range {
+    margin: 0.2rem 0 0;
+    color: #334155;
+    font-weight: 600;
+}
+
+.report-meta {
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.6;
+    text-align: right;
+}
+
+.report-meta p {
+    margin: 0;
+}
+
+.report-summary,
+.report-chart-section {
+    margin-bottom: 1rem;
+}
+
+.report-summary h2,
+.report-chart-section h2,
+.report-table-section h2 {
+    margin: 0 0 0.5rem;
+    font-size: 0.95rem;
+}
+
+.report-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+}
+
+.report-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #f8fafc;
+    break-inside: avoid;
+}
+
+.report-stat-brand {
+    border-color: #99f6e4;
+    background: #f0fdfa;
+}
+
+.report-stat-label {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.report-stat strong {
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.report-stat-unit {
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+}
+
+.report-stat-sub {
+    color: var(--muted);
+    font-size: 0.7rem;
+}
+
+.report-extremes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+    margin-top: 0.6rem;
+}
+
+.report-extremes > div {
+    padding: 0.5rem 0.7rem;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    break-inside: avoid;
+}
+
+.report-extremes p {
+    margin: 0.15rem 0 0;
+    color: #334155;
+    font-size: 0.78rem;
+}
+
+.report-chart-section {
+    break-inside: avoid;
+}
+
+.report-chart-live,
+.report-chart-live .chart-wrap {
+    height: 240px;
+}
+
+.report-chart-image {
+    display: none;
+    width: 100%;
+    height: auto;
+    max-height: 85mm;
+    background: #ffffff;
+    object-fit: contain;
+}
+
+.report-table-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.report-legend {
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.report-table-wrap {
+    overflow-x: auto;
+}
+
+.report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.report-table th {
+    padding: 0.4rem 0.35rem;
+    border-bottom: 2px solid var(--border);
+    color: #475569;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.report-table td {
+    padding: 0.38rem 0.35rem;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+
+.report-table .num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.report-table .value-high {
+    color: var(--danger);
+    font-weight: 700;
+}
+
+.report-row-high {
+    background: #fff7f7;
+}
+
+.report-marker {
+    display: inline-block;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.report-marker-high {
+    background: var(--danger-soft);
+    color: #991b1b;
+}
+
+.report-marker-normal {
+    background: var(--success-soft);
+    color: #065f46;
+}
+
+.report-note {
+    max-width: 180px;
+    color: #475569;
+    overflow-wrap: anywhere;
+}
+
+.report-empty {
+    margin: 1rem 0;
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
 /* Desktop layout -------------------------------------------------------- */
 
 @media (min-width: 769px) {
@@ -772,6 +1171,19 @@ input[type="number"] {
 
     .chart-wrap {
         height: 340px;
+    }
+
+    .report-sheet {
+        padding: 1.5rem;
+    }
+
+    .report-stats {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .report-chart-live,
+    .report-chart-live .chart-wrap {
+        height: 280px;
     }
 }
 

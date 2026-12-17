@@ -26,10 +26,19 @@
 
     [Parameter] public AppSettings Settings { get; set; } = new();
 
+    /// <summary>
+    /// Raised after the chart has been rendered or updated, with a PNG data URL snapshot.
+    /// Used by the printable report to freeze the canvas into an image.
+    /// </summary>
+    [Parameter] public EventCallback<string?> OnRendered { get; set; }
+
     private ElementReference _canvas;
     private bool _needsRender;
     private bool _chartCreated;
     private string? _chartError;
+    private IReadOnlyList<ChartPoint>? _renderedSeries;
+    private int _renderedHighSys;
+    private int _renderedHighDia;
 
     private string AriaLabel =>
         $"Blood pressure line chart with {Series.Count} reading{(Series.Count == 1 ? string.Empty : "s")}. "
@@ -38,7 +47,15 @@
 
     protected override void OnParametersSet()
     {
-        _needsRender = true;
+        if (!ReferenceEquals(_renderedSeries, Series)
+            || _renderedHighSys != Settings.HighSysThreshold
+            || _renderedHighDia != Settings.HighDiaThreshold)
+        {
+            _renderedSeries = Series;
+            _renderedHighSys = Settings.HighSysThreshold;
+            _renderedHighDia = Settings.HighDiaThreshold;
+            _needsRender = true;
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -69,6 +86,22 @@
             {
                 _chartError = null;
                 StateHasChanged();
+            }
+
+            if (OnRendered.HasDelegate)
+            {
+                try
+                {
+                    var snapshot = await JS.InvokeAsync<string>(
+                        "cardioLog.charts.toDataUrl",
+                        _canvas,
+                        "image/png");
+                    await OnRendered.InvokeAsync(snapshot);
+                }
+                catch (Exception)
+                {
+                    await OnRendered.InvokeAsync(null);
+                }
             }
         }
         catch (Exception ex)
@@ -184,6 +217,7 @@
             {
                 responsive = true,
                 maintainAspectRatio = false,
+                animation = false,
                 interaction = new { mode = "index", intersect = false },
                 plugins = new
                 {

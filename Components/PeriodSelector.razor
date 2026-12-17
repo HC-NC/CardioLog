@@ -4,7 +4,7 @@
     <div class="period-chips" role="group" aria-label="Analytics period">
         @foreach (var preset in Presets)
         {
-            var isActive = Period == preset.Period;
+            var isActive = !AllSelected && Period == preset.Period;
             <button type="button"
                     class="@ChipClass(isActive)"
                     aria-pressed="@AriaPressed(isActive)"
@@ -14,14 +14,24 @@
         }
 
         <button type="button"
-                class="@ChipClass(Period == AnalyticsPeriod.Custom)"
-                aria-pressed="@AriaPressed(Period == AnalyticsPeriod.Custom)"
+                class="@ChipClass(!AllSelected && Period == AnalyticsPeriod.Custom)"
+                aria-pressed="@AriaPressed(!AllSelected && Period == AnalyticsPeriod.Custom)"
                 @onclick="SelectCustomAsync">
             Custom
         </button>
+
+        @if (ShowAll)
+        {
+            <button type="button"
+                    class="@ChipClass(AllSelected)"
+                    aria-pressed="@AriaPressed(AllSelected)"
+                    @onclick="SelectAllAsync">
+                All
+            </button>
+        }
     </div>
 
-    @if (Period == AnalyticsPeriod.Custom)
+    @if (!AllSelected && Period == AnalyticsPeriod.Custom)
     {
         <div class="custom-range">
             <div class="field">
@@ -66,6 +76,13 @@
 
     [Parameter] public EventCallback<DateOnly> EndDateChanged { get; set; }
 
+    /// <summary>Shows an extra "All" chip for unfiltered reporting.</summary>
+    [Parameter] public bool ShowAll { get; set; }
+
+    [Parameter] public bool AllSelected { get; set; }
+
+    [Parameter] public EventCallback<bool> AllSelectedChanged { get; set; }
+
     private static string ChipClass(bool active) =>
         active ? "period-chip active" : "period-chip";
 
@@ -77,6 +94,9 @@
 
     private Task SelectCustomAsync() =>
         PeriodChanged.InvokeAsync(AnalyticsPeriod.Custom);
+
+    private Task SelectAllAsync() =>
+        AllSelectedChanged.InvokeAsync(true);
 
     private async Task OnStartChangedAsync(ChangeEventArgs args)
     {

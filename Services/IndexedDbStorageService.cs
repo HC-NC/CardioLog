@@ -169,7 +169,7 @@ public sealed class IndexedDbStorageService : IStorageService
         return await _js.InvokeAsync<int>(
             "cardioLog.storage.mergeMeasurements",
             cancellationToken,
-            entries);
+            new object?[] { entries });
     }
 
     public async Task<string> ExportRawJsonAsync(

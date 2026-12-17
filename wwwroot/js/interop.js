@@ -294,6 +294,79 @@
         }
     }
 
+    function base64ToBytes(base64) {
+        const binary = atob(base64 || '');
+        const bytes = new Uint8Array(binary.length);
+
+        for (let index = 0; index < binary.length; index += 1) {
+            bytes[index] = binary.charCodeAt(index);
+        }
+
+        return bytes;
+    }
+
+    function createFileBlob(contentType, base64) {
+        return new Blob([base64ToBytes(base64)], { type: contentType || 'application/octet-stream' });
+    }
+
+    function triggerDownload(fileName, blob) {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = fileName;
+        anchor.rel = 'noopener';
+        anchor.style.display = 'none';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+
+        // Keep the object URL alive briefly so WebKit can start the download,
+        // then release the blob cleanly.
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function shareOrDownloadFile(fileName, contentType, base64) {
+        const blob = createFileBlob(contentType, base64);
+
+        try {
+            if (typeof File === 'function'
+                && typeof navigator.share === 'function'
+                && typeof navigator.canShare === 'function') {
+                const file = new File([blob], fileName, {
+                    type: contentType || 'application/octet-stream'
+                });
+
+                if (navigator.canShare({ files: [file] })) {
+                    try {
+                        await navigator.share({ files: [file], title: fileName });
+                        return true;
+                    } catch (error) {
+                        if (error && error.name === 'AbortError') {
+                            return true;
+                        }
+
+                        console.warn('CardioLog: native file share failed; downloading instead.', error);
+                    }
+                }
+            }
+        } catch (error) {
+            console.warn('CardioLog: native file share unavailable; downloading instead.', error);
+        }
+
+        triggerDownload(fileName, blob);
+        return true;
+    }
+
+    function downloadFile(fileName, contentType, base64) {
+        triggerDownload(fileName, createFileBlob(contentType, base64));
+        return true;
+    }
+
+    function printPage() {
+        window.print();
+        return true;
+    }
+
     function installNumericAutoAdvance() {
         if (autoAdvanceInstalled) {
             return;
@@ -352,8 +425,13 @@
             dispose: disposeChart,
             toDataUrl: chartToDataUrl
         },
+        files: {
+            shareOrDownload: shareOrDownloadFile,
+            download: downloadFile
+        },
         ui: {
-            installNumericAutoAdvance
+            installNumericAutoAdvance,
+            print: printPage
         }
     };
 })();
