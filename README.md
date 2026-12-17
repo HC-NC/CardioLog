@@ -11,7 +11,7 @@ CardioLog — приватный офлайн-дневник артериаль�
 - **No backend for health data.** CardioLog is a static Blazor WebAssembly app. Readings are written to IndexedDB in your browser profile and never uploaded by the app.
 - **No analytics or third-party trackers.** Chart.js and the app assets are bundled with the site.
 - **No network translation.** English and Russian dictionaries are compiled into the app; there are no satellite assemblies or translation APIs.
-- **Optional actions are explicit.** Exporting a backup, printing, launching an Apple Shortcut, or using a future GitHub backup requires you to initiate it.
+- **Optional actions are explicit.** Exporting a backup, printing, launching an Apple Shortcut, or backing up to GitHub requires you to initiate it (or enable auto-sync deliberately).
 - **Offline by design.** A production service worker caches the app shell, framework files, icons, and styles. After the first successful load, routes such as Analytics and Report continue to work without a network connection.
 - **Local means local.** Clearing browser/site data, deleting the installed web app, or losing the device can remove readings. Export a JSON backup regularly if the data matters to you.
 
@@ -19,6 +19,7 @@ CardioLog — приватный офлайн-дневник артериаль�
 
 - Quick entry for systolic, diastolic, and pulse values with date/time, context tag, optional note, validation, and a recent-readings list.
 - Live English/Russian switching (`auto`, `en`, `ru`) with localized dates, numbers, validation messages, chart labels, report text, and CSV headers.
+- Light, dark, and system-following themes, including a synchronized iOS status-bar color and theme-aware Chart.js rendering.
 - Analytics for 7, 14, 30, and 90 days, custom ranges, or all readings:
   - overall, morning, and evening averages;
   - pulse pressure and high-pressure day counts;
@@ -26,6 +27,7 @@ CardioLog — приватный офлайн-дневник артериаль�
   - an interactive Chart.js trend chart with localized threshold lines.
 - A clean A4 report with summary statistics, a chart snapshot, and a reading table for printing or saving as PDF.
 - CSV export with a UTF-8 BOM and semicolon delimiter for spreadsheet apps, plus JSON backup/restore with merge support.
+- Optional GitHub backup to a private repository through the Contents API, with manual push/pull and non-blocking auto-sync after saving.
 - Configurable high-pressure thresholds and an optional Apple Health Shortcuts bridge.
 - Installable PWA with standalone display, offline navigation, and a responsive mobile layout.
 - Canonical context tags (`Morning`, `Evening`, `Spike`, `Medication`, `Other`) in storage and JSON backups; translated labels are display-only.

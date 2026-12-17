@@ -41,6 +41,9 @@
     private int _renderedHighSys;
     private int _renderedHighDia;
     private string? _renderedLanguage;
+    private string _effectiveTheme = "light";
+    private DotNetObjectReference<BloodPressureChart>? _themeReference;
+    private bool _disposed;
 
     private string AriaLabel
     {
@@ -63,6 +66,20 @@
     {
         Loc.OnLanguageChanged += HandleLanguageChanged;
         await Loc.InitializeAsync();
+
+        _themeReference = DotNetObjectReference.Create(this);
+        try
+        {
+            _effectiveTheme = await JS.InvokeAsync<string>(
+                "cardioLog.theme.register",
+                _themeReference);
+        }
+        catch (Exception)
+        {
+            _effectiveTheme = "light";
+        }
+
+        _needsRender = true;
     }
 
     protected override void OnParametersSet()
@@ -100,7 +117,7 @@
 
         try
         {
-            await JS.InvokeVoidAsync("cardioLog.charts.createOrUpdate", _canvas, BuildConfig());
+            await JS.InvokeVoidAsync("cardioLog.charts.createOrUpdate", _canvas, BuildConfig(_effectiveTheme));
             _chartCreated = true;
             _renderedLanguage = Loc.Language;
 
@@ -115,8 +132,9 @@
                 try
                 {
                     var snapshot = await JS.InvokeAsync<string>(
-                        "cardioLog.charts.toDataUrl",
+                        "cardioLog.charts.toLightDataUrl",
                         _canvas,
+                        BuildConfig("light"),
                         "image/png");
                     await OnRendered.InvokeAsync(snapshot);
                 }
@@ -139,9 +157,44 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
+    [JSInvokable]
+    public void OnThemeChanged(string? theme)
+    {
+        var normalized = string.Equals(theme, "dark", StringComparison.Ordinal) ? "dark" : "light";
+        if (string.Equals(_effectiveTheme, normalized, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _effectiveTheme = normalized;
+        _needsRender = true;
+
+        if (!_disposed)
+        {
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         Loc.OnLanguageChanged -= HandleLanguageChanged;
+
+        if (_themeReference is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("cardioLog.theme.unregister", _themeReference);
+            }
+            catch (Exception)
+            {
+                // Ignore interop teardown failures during navigation.
+            }
+
+            _themeReference.Dispose();
+            _themeReference = null;
+        }
+
         await DisposeChartAsync();
     }
 
@@ -169,8 +222,18 @@
         }
     }
 
-    private object BuildConfig()
+    private object BuildConfig(string theme)
     {
+        var isDark = string.Equals(theme, "dark", StringComparison.Ordinal);
+        var systolicColor = isDark ? "#2dd4bf" : "#0f766e";
+        var systolicFill = isDark ? "rgba(45, 212, 191, 0.12)" : "rgba(15, 118, 110, 0.08)";
+        var diastolicColor = isDark ? "#60a5fa" : "#2563eb";
+        var diastolicFill = isDark ? "rgba(96, 165, 250, 0.12)" : "rgba(37, 99, 235, 0.08)";
+        var systolicThresholdColor = isDark ? "#f87171" : "#dc2626";
+        var diastolicThresholdColor = isDark ? "#fbbf24" : "#d97706";
+        var gridColor = isDark ? "rgba(148, 163, 184, 0.22)" : "rgba(148, 163, 184, 0.18)";
+        var textColor = isDark ? "#e2e8f0" : "#334155";
+
         var count = Series.Count;
         var labels = Series
             .Select(point => Loc.FormatShortDateTime(point.Timestamp))
@@ -192,12 +255,12 @@
                     {
                         label = Loc[LocalizationKey.LabelSystolic],
                         data = systolic,
-                        borderColor = "#0f766e",
-                        backgroundColor = "rgba(15, 118, 110, 0.08)",
+                        borderColor = systolicColor,
+                        backgroundColor = systolicFill,
                         borderWidth = 2.5,
                         pointRadius = 3,
                         pointHoverRadius = 5,
-                        pointBackgroundColor = "#0f766e",
+                        pointBackgroundColor = systolicColor,
                         tension = 0.25,
                         fill = false
                     },
@@ -205,12 +268,12 @@
                     {
                         label = Loc[LocalizationKey.LabelDiastolic],
                         data = diastolic,
-                        borderColor = "#2563eb",
-                        backgroundColor = "rgba(37, 99, 235, 0.08)",
+                        borderColor = diastolicColor,
+                        backgroundColor = diastolicFill,
                         borderWidth = 2.5,
                         pointRadius = 3,
                         pointHoverRadius = 5,
-                        pointBackgroundColor = "#2563eb",
+                        pointBackgroundColor = diastolicColor,
                         tension = 0.25,
                         fill = false
                     },
@@ -218,7 +281,7 @@
                     {
                         label = Loc.Format(LocalizationKey.ChartSystolicThreshold, Settings.HighSysThreshold),
                         data = systolicThreshold,
-                        borderColor = "#dc2626",
+                        borderColor = systolicThresholdColor,
                         borderDash = new[] { 6, 4 },
                         borderWidth = 1.5,
                         pointRadius = 0,
@@ -231,7 +294,7 @@
                     {
                         label = Loc.Format(LocalizationKey.ChartDiastolicThreshold, Settings.HighDiaThreshold),
                         data = diastolicThreshold,
-                        borderColor = "#d97706",
+                        borderColor = diastolicThresholdColor,
                         borderDash = new[] { 6, 4 },
                         borderWidth = 1.5,
                         pointRadius = 0,
@@ -259,6 +322,7 @@
                             usePointStyle = true,
                             boxWidth = 8,
                             padding = 14,
+                            color = textColor,
                             font = new { size = 12 }
                         }
                     },
@@ -278,6 +342,7 @@
                             maxRotation = 0,
                             autoSkip = true,
                             maxTicksLimit = 8,
+                            color = textColor,
                             font = new { size = 11 }
                         }
                     },
@@ -288,10 +353,11 @@
                         {
                             display = true,
                             text = Loc[LocalizationKey.UnitMmHg],
+                            color = textColor,
                             font = new { size = 11 }
                         },
-                        ticks = new { font = new { size = 11 } },
-                        grid = new { color = "rgba(148, 163, 184, 0.18)" }
+                        ticks = new { color = textColor, font = new { size = 11 } },
+                        grid = new { color = gridColor }
                     }
                 }
             }

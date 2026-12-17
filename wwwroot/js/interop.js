@@ -284,6 +284,43 @@
         return canvas.toDataURL(type || 'image/png');
     }
 
+    // Renders a detached, light-themed copy of a chart so printable reports never
+    // capture the live dark chart and the on-screen chart never flashes.
+    function chartToLightDataUrl(target, config, type) {
+        const canvas = resolveCanvas(target);
+
+        if (!canvas) {
+            throw new Error('Chart canvas not found.');
+        }
+
+        if (typeof window.Chart === 'undefined') {
+            throw new Error('Chart.js is not loaded.');
+        }
+
+        const snapshotCanvas = document.createElement('canvas');
+        snapshotCanvas.width = canvas.width || 900;
+        snapshotCanvas.height = canvas.height || 480;
+
+        const snapshotConfig = Object.assign({}, config, {
+            options: Object.assign({}, config && config.options, {
+                responsive: false,
+                maintainAspectRatio: false,
+                animation: false
+            })
+        });
+
+        const chart = new window.Chart(snapshotCanvas, snapshotConfig);
+
+        try {
+            chart.update('none');
+            return snapshotCanvas.toDataURL(type || 'image/png');
+        } finally {
+            chart.destroy();
+            snapshotCanvas.width = 0;
+            snapshotCanvas.height = 0;
+        }
+    }
+
     function launchShortcut(url) {
         try {
             window.location.href = url;
@@ -495,6 +532,7 @@
 
         const effective = resolveEffectiveTheme(themeState.preference);
         updateThemeMetadata(effective);
+        notifyThemeSubscribers(effective);
         return effective;
     }
 
@@ -553,7 +591,8 @@
         charts: {
             createOrUpdate: createOrUpdateChart,
             dispose: disposeChart,
-            toDataUrl: chartToDataUrl
+            toDataUrl: chartToDataUrl,
+            toLightDataUrl: chartToLightDataUrl
         },
         theme: {
             apply: applyTheme,
