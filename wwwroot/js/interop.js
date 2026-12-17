@@ -12,6 +12,7 @@
 
     let databasePromise = null;
     let autoAdvanceInstalled = false;
+    const chartInstances = new WeakMap();
 
     function requestToPromise(request) {
         return new Promise((resolve, reject) => {
@@ -209,6 +210,80 @@
         });
     }
 
+    function resolveCanvas(target) {
+        if (!target) {
+            return null;
+        }
+
+        if (typeof target === 'string') {
+            return document.getElementById(target);
+        }
+
+        if (target instanceof HTMLCanvasElement) {
+            return target;
+        }
+
+        if (target instanceof Element) {
+            return target.classList.contains('chart-canvas')
+                ? target
+                : target.querySelector('canvas');
+        }
+
+        return null;
+    }
+
+    function createOrUpdateChart(target, config) {
+        const canvas = resolveCanvas(target);
+
+        if (!canvas) {
+            throw new Error('Chart canvas not found.');
+        }
+
+        if (typeof window.Chart === 'undefined') {
+            throw new Error('Chart.js is not loaded.');
+        }
+
+        let chart = chartInstances.get(canvas);
+
+        if (chart) {
+            chart.data = config.data || { datasets: [] };
+            chart.options = config.options || {};
+            chart.update();
+            return true;
+        }
+
+        chart = new window.Chart(canvas, config);
+        chartInstances.set(canvas, chart);
+        return true;
+    }
+
+    function disposeChart(target) {
+        const canvas = resolveCanvas(target);
+
+        if (!canvas) {
+            return false;
+        }
+
+        const chart = chartInstances.get(canvas);
+        if (!chart) {
+            return false;
+        }
+
+        chart.destroy();
+        chartInstances.delete(canvas);
+        return true;
+    }
+
+    function chartToDataUrl(target, type) {
+        const canvas = resolveCanvas(target);
+
+        if (!canvas) {
+            throw new Error('Chart canvas not found.');
+        }
+
+        return canvas.toDataURL(type || 'image/png');
+    }
+
     function launchShortcut(url) {
         try {
             window.location.href = url;
@@ -271,6 +346,11 @@
         },
         shortcuts: {
             launch: launchShortcut
+        },
+        charts: {
+            createOrUpdate: createOrUpdateChart,
+            dispose: disposeChart,
+            toDataUrl: chartToDataUrl
         },
         ui: {
             installNumericAutoAdvance

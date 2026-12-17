@@ -1,13 +1,318 @@
 @page "/analytics"
+@using System.Globalization
+@inject IStorageService Storage
+@inject IAnalyticsService AnalyticsEngine
 
 <PageTitle>CardioLog · Analytics</PageTitle>
 
 <section class="page-heading">
     <p class="eyebrow">Insights</p>
     <h1>Analytics</h1>
-    <p class="subtle">Period summaries and trend charts are coming in Milestone 2.</p>
+    <p class="subtle">Averages, peaks, and trends from your local readings.</p>
 </section>
 
-<div class="card empty-card">
-    <p>Your readings are saved locally and ready for analysis.</p>
-</div>
+@if (_loading)
+{
+    <div class="card loading-card" aria-live="polite">Loading your analytics…</div>
+}
+else if (_loadError is not null)
+{
+    <div class="alert alert-error" role="alert">@_loadError</div>
+    <button type="button" class="btn btn-primary" @onclick="LoadAsync">Try again</button>
+}
+else
+{
+    <PeriodSelector Period="_period"
+                    PeriodChanged="OnPeriodChanged"
+                    StartDate="_startDate"
+                    StartDateChanged="OnStartDateChanged"
+                    EndDate="_endDate"
+                    EndDateChanged="OnEndDateChanged" />
+
+    @if (_calculationError is not null)
+    {
+        <div class="alert alert-error" role="alert">@_calculationError</div>
+    }
+    else if (_analytics is null || _analytics.Series.Count == 0)
+    {
+        <div class="card empty-card">
+            <p>No readings between @FormatRange(_analytics?.Range).</p>
+            <p>Log a reading or choose a different period to see trends.</p>
+            <a class="btn btn-primary" href="">Log a reading</a>
+        </div>
+    }
+    else
+    {
+        <section class="metrics-grid" aria-label="Summary metrics">
+            <MetricCard Title="Overall average"
+                        Value="@FormatPair(_analytics.Overall.Sys, _analytics.Overall.Dia)"
+                        Unit="mmHg"
+                        Subtitle="@OverallSubtitle"
+                        Variant="brand"
+                        CssClass="metric-wide" />
+
+            <MetricCard Title="Morning average"
+                        Value="@FormatNullablePair(_analytics.Morning)"
+                        Unit="@AverageUnit(_analytics.Morning)"
+                        Subtitle="@MorningSubtitle(_analytics.Morning)" />
+
+            <MetricCard Title="Evening average"
+                        Value="@FormatNullablePair(_analytics.Evening)"
+                        Unit="@AverageUnit(_analytics.Evening)"
+                        Subtitle="@EveningSubtitle(_analytics.Evening)" />
+
+            <MetricCard Title="Avg pulse pressure"
+                        Value="@FormatAverage(_analytics.Overall.PulsePressure)"
+                        Unit="mmHg"
+                        Subtitle="Systolic minus diastolic"
+                        CssClass="metric-wide" />
+
+            <MetricCard Title="High-pressure days"
+                        Value="@HighDaysValue"
+                        Unit="@HighDaysUnit"
+                        Subtitle="@ThresholdSubtitle"
+                        Variant="@HighDaysVariant"
+                        CssClass="metric-wide" />
+
+            @if (_analytics.Min is { } minimums)
+            {
+                <MetricCard Title="Minimums" CssClass="metric-wide">
+                    <dl class="extrema-list">
+                        <div class="extrema-row">
+                            <dt>Systolic</dt>
+                            <dd><strong>@minimums.Sys</strong> <span>mmHg</span></dd>
+                            <dd class="extrema-time">@FormatLocal(minimums.SysTimestamp)</dd>
+                        </div>
+                        <div class="extrema-row">
+                            <dt>Diastolic</dt>
+                            <dd><strong>@minimums.Dia</strong> <span>mmHg</span></dd>
+                            <dd class="extrema-time">@FormatLocal(minimums.DiaTimestamp)</dd>
+                        </div>
+                        <div class="extrema-row">
+                            <dt>Pulse</dt>
+                            <dd><strong>@minimums.Pulse</strong> <span>bpm</span></dd>
+                            <dd class="extrema-time">@FormatLocal(minimums.PulseTimestamp)</dd>
+                        </div>
+                        <div class="extrema-row">
+                            <dt>Pulse pressure</dt>
+                            <dd><strong>@minimums.PulsePressure</strong> <span>mmHg</span></dd>
+                            <dd class="extrema-time">@FormatLocal(minimums.PulsePressureTimestamp)</dd>
+                        </div>
+                    </dl>
+                </MetricCard>
+            }
+
+            @if (_analytics.Max is { } maximums)
+            {
+                <MetricCard Title="Maximums" CssClass="metric-wide">
+                    <dl class="extrema-list">
+                        <div class="extrema-row">
+                            <dt>Systolic</dt>
+                            <dd><strong>@maximums.Sys</strong> <span>mmHg</span></dd>
+                            <dd class="extrema-time">@FormatLocal(maximums.SysTimestamp)</dd>
+                        </div>
+                        <div class="extrema-row">
+                            <dt>Diastolic</dt>
+                            <dd><strong>@maximums.Dia</strong> <span>mmHg</span></dd>
+                            <dd class="extrema-time">@FormatLocal(maximums.DiaTimestamp)</dd>
+                        </div>
+                        <div class="extrema-row">
+                            <dt>Pulse</dt>
+                            <dd><strong>@maximums.Pulse</strong> <span>bpm</span></dd>
+                            <dd class="extrema-time">@FormatLocal(maximums.PulseTimestamp)</dd>
+                        </div>
+                        <div class="extrema-row">
+                            <dt>Pulse pressure</dt>
+                            <dd><strong>@maximums.PulsePressure</strong> <span>mmHg</span></dd>
+                            <dd class="extrema-time">@FormatLocal(maximums.PulsePressureTimestamp)</dd>
+                        </div>
+                    </dl>
+                </MetricCard>
+            }
+        </section>
+
+        <section class="card chart-card" aria-labelledby="chart-heading">
+            <div class="section-heading">
+                <h2 id="chart-heading">Readings over time</h2>
+                <span class="subtle">@FormatRange(_analytics.Range)</span>
+            </div>
+
+            <BloodPressureChart Series="_analytics.Series" Settings="_settings" />
+        </section>
+    }
+}
+
+@code {
+    private AnalyticsPeriod _period = AnalyticsPeriod.Days30;
+    private DateOnly _startDate;
+    private DateOnly _endDate;
+
+    private AppSettings _settings = new();
+    private IReadOnlyList<MeasurementEntry> _entries = Array.Empty<MeasurementEntry>();
+    private PeriodAnalytics? _analytics;
+
+    private bool _loading = true;
+    private string? _loadError;
+    private string? _calculationError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _endDate = DateOnly.FromDateTime(DateTime.Now);
+        _startDate = _endDate.AddDays(-29);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _loadError = null;
+        _calculationError = null;
+
+        try
+        {
+            await Storage.InitializeAsync();
+            _settings = await Storage.GetSettingsAsync();
+            _entries = await Storage.GetMeasurementsAsync();
+
+            SetPresetRange(_period);
+            Recalculate();
+        }
+        catch (Exception ex)
+        {
+            _analytics = null;
+            _loadError = $"Could not load your readings. {ex.Message}";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private Task OnPeriodChanged(AnalyticsPeriod period)
+    {
+        _period = period;
+
+        if (period != AnalyticsPeriod.Custom)
+        {
+            SetPresetRange(period);
+        }
+
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private Task OnStartDateChanged(DateOnly startDate)
+    {
+        _startDate = startDate;
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private Task OnEndDateChanged(DateOnly endDate)
+    {
+        _endDate = endDate;
+        Recalculate();
+        return Task.CompletedTask;
+    }
+
+    private void SetPresetRange(AnalyticsPeriod period)
+    {
+        var days = period switch
+        {
+            AnalyticsPeriod.Days7 => 7,
+            AnalyticsPeriod.Days14 => 14,
+            AnalyticsPeriod.Days30 => 30,
+            AnalyticsPeriod.Days90 => 90,
+            _ => 0
+        };
+
+        if (days <= 0)
+        {
+            return;
+        }
+
+        _endDate = DateOnly.FromDateTime(DateTime.Now);
+        _startDate = _endDate.AddDays(-(days - 1));
+    }
+
+    private void Recalculate()
+    {
+        _calculationError = null;
+
+        try
+        {
+            var customRange = _period == AnalyticsPeriod.Custom
+                ? new DateRange(_startDate, _endDate)
+                : null;
+
+            _analytics = AnalyticsEngine.Calculate(_entries, _settings, _period, customRange);
+        }
+        catch (Exception ex)
+        {
+            _analytics = null;
+            _calculationError = $"Could not calculate analytics. {ex.Message}";
+        }
+    }
+
+    private string OverallSubtitle =>
+        _analytics is null
+            ? string.Empty
+            : $"Pulse {FormatAverage(_analytics.Overall.Pulse)} bpm · PP {FormatAverage(_analytics.Overall.PulsePressure)}";
+
+    private string HighDaysValue =>
+        _analytics?.HighPressureDaysCount.ToString(CultureInfo.InvariantCulture) ?? "0";
+
+    private string HighDaysUnit =>
+        _analytics?.HighPressureDaysCount == 1 ? "day" : "days";
+
+    private string HighDaysVariant =>
+        _analytics is { HighPressureDaysCount: > 0 } ? "alert" : "default";
+
+    private string ThresholdSubtitle =>
+        $"At or above {_settings.HighSysThreshold}/{_settings.HighDiaThreshold} mmHg";
+
+    private static string FormatAverage(double value) =>
+        value.ToString("0.#", CultureInfo.InvariantCulture);
+
+    private static string FormatPair(double sys, double dia) =>
+        $"{FormatAverage(sys)} / {FormatAverage(dia)}";
+
+    private static string FormatNullablePair(MetricAverage? average) =>
+        average is null ? "—" : FormatPair(average.Sys, average.Dia);
+
+    private static string? AverageUnit(MetricAverage? average) =>
+        average is null ? null : "mmHg";
+
+    private static string MorningSubtitle(MetricAverage? average) =>
+        average is null
+            ? "No morning readings"
+            : $"Pulse {FormatAverage(average.Pulse)} bpm · PP {FormatAverage(average.PulsePressure)}";
+
+    private static string EveningSubtitle(MetricAverage? average) =>
+        average is null
+            ? "No evening readings"
+            : $"Pulse {FormatAverage(average.Pulse)} bpm · PP {FormatAverage(average.PulsePressure)}";
+
+    private static string FormatRange(DateRange? range)
+    {
+        if (range is null)
+        {
+            return "the selected period";
+        }
+
+        if (range.Start == range.End)
+        {
+            return range.Start.ToString("MMM d, yyyy", CultureInfo.InvariantCulture);
+        }
+
+        var startFormat = range.Start.Year == range.End.Year ? "MMM d" : "MMM d, yyyy";
+        return $"{range.Start.ToString(startFormat, CultureInfo.InvariantCulture)} – {range.End.ToString("MMM d, yyyy", CultureInfo.InvariantCulture)}";
+    }
+
+    private static string FormatLocal(DateTimeOffset timestamp)
+    {
+        var local = timestamp.ToLocalTime();
+        var format = local.Year == DateTimeOffset.Now.Year ? "MMM d, HH:mm" : "MMM d, yyyy HH:mm";
+        return local.ToString(format, CultureInfo.InvariantCulture);
+    }
+}

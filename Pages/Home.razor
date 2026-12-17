@@ -386,15 +386,15 @@ else
     };
 
     private bool IsHigh(MeasurementEntry entry) =>
-        entry.Sys > _settings.HighSysThreshold || entry.Dia > _settings.HighDiaThreshold;
+        entry.Sys >= _settings.HighSysThreshold || entry.Dia >= _settings.HighDiaThreshold;
 
     private string StatusClass(MeasurementEntry entry) =>
         IsHigh(entry) ? "status-high" : "status-normal";
 
     private string StatusLabel(MeasurementEntry entry) =>
         IsHigh(entry)
-            ? $"Above threshold ({_settings.HighSysThreshold}/{_settings.HighDiaThreshold})"
-            : "Within threshold";
+            ? $"At or above threshold ({_settings.HighSysThreshold}/{_settings.HighDiaThreshold})"
+            : "Below threshold";
 
     private static string FormatTimestamp(DateTimeOffset timestamp) =>
         timestamp.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture);

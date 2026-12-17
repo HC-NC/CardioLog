@@ -1,0 +1,120 @@
+@using System.Globalization
+
+<div class="period-selector">
+    <div class="period-chips" role="group" aria-label="Analytics period">
+        @foreach (var preset in Presets)
+        {
+            var isActive = Period == preset.Period;
+            <button type="button"
+                    class="@ChipClass(isActive)"
+                    aria-pressed="@AriaPressed(isActive)"
+                    @onclick="() => SelectPresetAsync(preset.Period)">
+                @preset.Label
+            </button>
+        }
+
+        <button type="button"
+                class="@ChipClass(Period == AnalyticsPeriod.Custom)"
+                aria-pressed="@AriaPressed(Period == AnalyticsPeriod.Custom)"
+                @onclick="SelectCustomAsync">
+            Custom
+        </button>
+    </div>
+
+    @if (Period == AnalyticsPeriod.Custom)
+    {
+        <div class="custom-range">
+            <div class="field">
+                <label for="range-start">From</label>
+                <input id="range-start"
+                       type="date"
+                       value="@StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                       max="@EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                       @onchange="OnStartChangedAsync" />
+            </div>
+
+            <div class="field">
+                <label for="range-end">To</label>
+                <input id="range-end"
+                       type="date"
+                       value="@EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                       min="@StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                       @onchange="OnEndChangedAsync" />
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly (AnalyticsPeriod Period, string Label)[] Presets =
+    [
+        (AnalyticsPeriod.Days7, "7D"),
+        (AnalyticsPeriod.Days14, "14D"),
+        (AnalyticsPeriod.Days30, "30D"),
+        (AnalyticsPeriod.Days90, "90D")
+    ];
+
+    [Parameter] public AnalyticsPeriod Period { get; set; }
+
+    [Parameter] public EventCallback<AnalyticsPeriod> PeriodChanged { get; set; }
+
+    [Parameter] public DateOnly StartDate { get; set; }
+
+    [Parameter] public EventCallback<DateOnly> StartDateChanged { get; set; }
+
+    [Parameter] public DateOnly EndDate { get; set; }
+
+    [Parameter] public EventCallback<DateOnly> EndDateChanged { get; set; }
+
+    private static string ChipClass(bool active) =>
+        active ? "period-chip active" : "period-chip";
+
+    private static string AriaPressed(bool active) =>
+        active ? "true" : "false";
+
+    private Task SelectPresetAsync(AnalyticsPeriod period) =>
+        PeriodChanged.InvokeAsync(period);
+
+    private Task SelectCustomAsync() =>
+        PeriodChanged.InvokeAsync(AnalyticsPeriod.Custom);
+
+    private async Task OnStartChangedAsync(ChangeEventArgs args)
+    {
+        if (!DateOnly.TryParseExact(
+                args.Value?.ToString(),
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var date))
+        {
+            return;
+        }
+
+        if (date > EndDate)
+        {
+            date = EndDate;
+        }
+
+        await StartDateChanged.InvokeAsync(date);
+    }
+
+    private async Task OnEndChangedAsync(ChangeEventArgs args)
+    {
+        if (!DateOnly.TryParseExact(
+                args.Value?.ToString(),
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var date))
+        {
+            return;
+        }
+
+        if (date < StartDate)
+        {
+            date = StartDate;
+        }
+
+        await EndDateChanged.InvokeAsync(date);
+    }
+}

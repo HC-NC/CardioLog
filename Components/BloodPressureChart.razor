@@ -1,0 +1,237 @@
+@using System.Globalization
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="chart-wrap">
+    @if (Series.Count == 0)
+    {
+        <div class="chart-empty">No readings to chart for this period.</div>
+    }
+    else
+    {
+        <canvas @ref="_canvas"
+                class="chart-canvas"
+                role="img"
+                aria-label="@AriaLabel"></canvas>
+    }
+</div>
+
+@if (_chartError is not null)
+{
+    <p class="chart-error" role="status">@_chartError</p>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<ChartPoint> Series { get; set; } = Array.Empty<ChartPoint>();
+
+    [Parameter] public AppSettings Settings { get; set; } = new();
+
+    private ElementReference _canvas;
+    private bool _needsRender;
+    private bool _chartCreated;
+    private string? _chartError;
+
+    private string AriaLabel =>
+        $"Blood pressure line chart with {Series.Count} reading{(Series.Count == 1 ? string.Empty : "s")}. "
+        + $"Systolic and diastolic lines, with dashed threshold lines at "
+        + $"{Settings.HighSysThreshold} over {Settings.HighDiaThreshold} mmHg.";
+
+    protected override void OnParametersSet()
+    {
+        _needsRender = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Series.Count == 0)
+        {
+            if (_chartCreated)
+            {
+                await DisposeChartAsync();
+            }
+
+            return;
+        }
+
+        if (!_needsRender)
+        {
+            return;
+        }
+
+        _needsRender = false;
+
+        try
+        {
+            await JS.InvokeVoidAsync("cardioLog.charts.createOrUpdate", _canvas, BuildConfig());
+            _chartCreated = true;
+
+            if (_chartError is not null)
+            {
+                _chartError = null;
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            _chartError = $"Chart could not be rendered. {ex.Message}";
+            StateHasChanged();
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await DisposeChartAsync();
+    }
+
+    private async Task DisposeChartAsync()
+    {
+        if (!_chartCreated)
+        {
+            return;
+        }
+
+        _chartCreated = false;
+
+        try
+        {
+            await JS.InvokeVoidAsync("cardioLog.charts.dispose", _canvas);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private object BuildConfig()
+    {
+        var count = Series.Count;
+        var labels = Series
+            .Select(point => point.Timestamp.ToLocalTime().ToString("MMM d, HH:mm", CultureInfo.InvariantCulture))
+            .ToArray();
+        var systolic = Series.Select(point => (double)point.Sys).ToArray();
+        var diastolic = Series.Select(point => (double)point.Dia).ToArray();
+        var systolicThreshold = Enumerable.Repeat((double)Settings.HighSysThreshold, count).ToArray();
+        var diastolicThreshold = Enumerable.Repeat((double)Settings.HighDiaThreshold, count).ToArray();
+
+        return new
+        {
+            type = "line",
+            data = new
+            {
+                labels,
+                datasets = new object[]
+                {
+                    new
+                    {
+                        label = "Systolic",
+                        data = systolic,
+                        borderColor = "#0f766e",
+                        backgroundColor = "rgba(15, 118, 110, 0.08)",
+                        borderWidth = 2.5,
+                        pointRadius = 3,
+                        pointHoverRadius = 5,
+                        pointBackgroundColor = "#0f766e",
+                        tension = 0.25,
+                        fill = false
+                    },
+                    new
+                    {
+                        label = "Diastolic",
+                        data = diastolic,
+                        borderColor = "#2563eb",
+                        backgroundColor = "rgba(37, 99, 235, 0.08)",
+                        borderWidth = 2.5,
+                        pointRadius = 3,
+                        pointHoverRadius = 5,
+                        pointBackgroundColor = "#2563eb",
+                        tension = 0.25,
+                        fill = false
+                    },
+                    new
+                    {
+                        label = $"Systolic threshold ({Settings.HighSysThreshold})",
+                        data = systolicThreshold,
+                        borderColor = "#dc2626",
+                        borderDash = new[] { 6, 4 },
+                        borderWidth = 1.5,
+                        pointRadius = 0,
+                        pointHoverRadius = 0,
+                        pointHitRadius = 0,
+                        fill = false,
+                        tension = 0
+                    },
+                    new
+                    {
+                        label = $"Diastolic threshold ({Settings.HighDiaThreshold})",
+                        data = diastolicThreshold,
+                        borderColor = "#d97706",
+                        borderDash = new[] { 6, 4 },
+                        borderWidth = 1.5,
+                        pointRadius = 0,
+                        pointHoverRadius = 0,
+                        pointHitRadius = 0,
+                        fill = false,
+                        tension = 0
+                    }
+                }
+            },
+            options = new
+            {
+                responsive = true,
+                maintainAspectRatio = false,
+                interaction = new { mode = "index", intersect = false },
+                plugins = new
+                {
+                    legend = new
+                    {
+                        display = true,
+                        position = "bottom",
+                        labels = new
+                        {
+                            usePointStyle = true,
+                            boxWidth = 8,
+                            padding = 14,
+                            font = new { size = 12 }
+                        }
+                    },
+                    tooltip = new
+                    {
+                        mode = "index",
+                        intersect = false
+                    }
+                },
+                scales = new
+                {
+                    x = new
+                    {
+                        grid = new { display = false },
+                        ticks = new
+                        {
+                            maxRotation = 0,
+                            autoSkip = true,
+                            maxTicksLimit = 8,
+                            font = new { size = 11 }
+                        }
+                    },
+                    y = new
+                    {
+                        grace = 8,
+                        title = new
+                        {
+                            display = true,
+                            text = "mmHg",
+                            font = new { size = 11 }
+                        },
+                        ticks = new { font = new { size = 11 } },
+                        grid = new { color = "rgba(148, 163, 184, 0.18)" }
+                    }
+                }
+            }
+        };
+    }
+}
