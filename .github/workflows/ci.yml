@@ -55,7 +55,7 @@ jobs:
 
           # The app is published at the site root; the Pages workflow rewrites this for the repository subpath.
           grep -Fq '<base href="/" />' publish/wwwroot/index.html
-          grep -Fq 'service-worker.js' publish/wwwroot/index.html
+          grep -Fq 'service-worker.js' publish/wwwroot/js/interop.js
 
           test -n "$(find publish/wwwroot/_framework -maxdepth 1 -name 'blazor.webassembly*.js' -print -quit)"
           test -n "$(find publish/wwwroot/_framework -maxdepth 1 -name 'dotnet*.js' -print -quit)"
