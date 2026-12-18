@@ -85,6 +85,10 @@ else
                 <p class="report-brand">CardioLog</p>
                 <h1>@Loc[LocalizationKey.ReportTitle]</h1>
                 <p class="report-range">@FormatRange(_analytics?.Range)</p>
+                @if (!string.IsNullOrWhiteSpace(_settings.ReportHeaderNote))
+                {
+                    <p class="report-header-note">@_settings.ReportHeaderNote.Trim()</p>
+                }
             </div>
             <div class="report-meta">
                 <p>@Loc.Format(LocalizationKey.ReportGenerated, Loc.FormatDateTime(_generatedAt))</p>

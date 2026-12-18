@@ -111,6 +111,15 @@
         color: #374151 !important;
     }
 
+    .report-header-note {
+        margin: 1.5mm 0 0 !important;
+        padding-left: 2.5mm !important;
+        border-left: 0.75pt solid #0f766e !important;
+        color: #111827 !important;
+        font-size: 9.5pt !important;
+        font-weight: 600 !important;
+    }
+
     .report-chart-live {
         display: none !important;
     }

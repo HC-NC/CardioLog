@@ -43,4 +43,10 @@ public sealed record AppSettings
     /// Null when no backup has been recorded on this device.
     /// </summary>
     public DateTimeOffset? LastBackupAt { get; init; }
+
+    /// <summary>
+    /// Optional note printed at the top of the A4 report, such as a clinic or
+    /// appointment reference. Stored locally and included in JSON/GitHub backups.
+    /// </summary>
+    public string? ReportHeaderNote { get; init; }
 }

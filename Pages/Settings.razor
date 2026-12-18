@@ -139,6 +139,43 @@ else
             </form>
         </section>
 
+        <section class="card settings-card" aria-labelledby="report-note-heading">
+            <div class="settings-card-heading">
+                <h2 id="report-note-heading">@Loc[LocalizationKey.SettingsReportNoteHeading]</h2>
+                <p class="subtle">@Loc[LocalizationKey.SettingsReportNoteSubtitle]</p>
+            </div>
+
+            <form class="settings-form" autocomplete="off" @onsubmit="SaveReportNoteAsync" @onsubmit:preventDefault>
+                <div class="field">
+                    <label for="report-header-note">@Loc[LocalizationKey.SettingsReportNoteLabel] <span class="optional">@Loc[LocalizationKey.CommonOptional]</span></label>
+                    <input id="report-header-note"
+                           type="text"
+                           maxlength="160"
+                           autocomplete="off"
+                           placeholder="@Loc[LocalizationKey.SettingsReportNotePlaceholder]"
+                           aria-describedby="report-header-note-hint"
+                           @bind="_reportHeaderNote" />
+                    <p class="field-hint" id="report-header-note-hint">@Loc[LocalizationKey.SettingsReportNoteHint]</p>
+                </div>
+
+                @if (_reportNoteError is not null)
+                {
+                    <div class="alert alert-error" role="alert">@_reportNoteError</div>
+                }
+
+                @if (_reportNoteStatus is not null)
+                {
+                    <div class="alert alert-success" role="status">@_reportNoteStatus</div>
+                }
+
+                <div>
+                    <button type="submit" class="btn btn-primary" disabled="@_reportNoteBusy">
+                        @(_reportNoteBusy ? Loc[LocalizationKey.CommonSaving] : Loc[LocalizationKey.SettingsSaveReportNote])
+                    </button>
+                </div>
+            </form>
+        </section>
+
         <section class="card settings-card" aria-labelledby="health-heading">
             <div class="settings-card-heading">
                 <h2 id="health-heading">@Loc[LocalizationKey.SettingsHealthHeading]</h2>
@@ -331,6 +368,11 @@ else
     private string? _thresholdError;
     private string? _thresholdStatus;
 
+    private string _reportHeaderNote = string.Empty;
+    private bool _reportNoteBusy;
+    private string? _reportNoteError;
+    private string? _reportNoteStatus;
+
     private bool _enableHealthShortcut;
     private string _shortcutName = string.Empty;
     private string? _shortcutError;
@@ -382,6 +424,8 @@ else
         _themeStatus = null;
         _thresholdError = null;
         _thresholdStatus = null;
+        _reportNoteError = null;
+        _reportNoteStatus = null;
         _shortcutError = null;
         _shortcutStatus = null;
         _backupError = null;
@@ -422,6 +466,7 @@ else
         _settings = settings;
         _highSys = settings.HighSysThreshold;
         _highDia = settings.HighDiaThreshold;
+        _reportHeaderNote = settings.ReportHeaderNote ?? string.Empty;
         _enableHealthShortcut = settings.EnableHealthShortcut;
         _shortcutName = settings.ShortcutName ?? string.Empty;
         _gitHubRepo = settings.GitHubRepo ?? string.Empty;
@@ -581,6 +626,47 @@ else
         catch (Exception ex)
         {
             _thresholdError = Loc.Format(LocalizationKey.SettingsThresholdsSaveError, ex.Message);
+        }
+    }
+
+    private async Task SaveReportNoteAsync()
+    {
+        if (_reportNoteBusy)
+        {
+            return;
+        }
+
+        _reportNoteError = null;
+        _reportNoteStatus = null;
+
+        var note = _reportHeaderNote.Trim();
+        if (note.Length > 160)
+        {
+            _reportNoteError = Loc.Format(LocalizationKey.SettingsReportNoteTooLong, 160);
+            return;
+        }
+
+        var updated = _settings with
+        {
+            ReportHeaderNote = NullIfWhiteSpace(note),
+            Language = Loc.LanguagePreference
+        };
+
+        _reportNoteBusy = true;
+        try
+        {
+            await Storage.SaveSettingsAsync(updated);
+            _settings = updated;
+            _reportHeaderNote = updated.ReportHeaderNote ?? string.Empty;
+            _reportNoteStatus = Loc[LocalizationKey.SettingsReportNoteSaved];
+        }
+        catch (Exception ex)
+        {
+            _reportNoteError = Loc.Format(LocalizationKey.SettingsReportNoteSaveError, ex.Message);
+        }
+        finally
+        {
+            _reportNoteBusy = false;
         }
     }
 

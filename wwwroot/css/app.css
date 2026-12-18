@@ -1383,6 +1383,16 @@ input[type="number"] {
     font-weight: 600;
 }
 
+.report-header-note {
+    margin: 0.4rem 0 0;
+    padding-left: 0.6rem;
+    border-left: 3px solid var(--accent-color);
+    color: var(--text-primary);
+    font-size: 0.86rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
 .report-meta {
     color: var(--muted);
     font-size: 0.78rem;
