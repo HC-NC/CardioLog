@@ -1,3 +1,4 @@
+using System.Globalization;
 using CardioLog.Models;
 using Microsoft.JSInterop;
 
@@ -20,7 +21,8 @@ public sealed class HealthBridgeService : IHealthBridgeService
         ArgumentException.ThrowIfNullOrWhiteSpace(shortcutName);
         ArgumentNullException.ThrowIfNull(entry);
 
-        var text = $"{entry.Sys};{entry.Dia};{entry.Pulse}";
+        var timestamp = entry.Timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+        var text = $"{entry.Sys};{entry.Dia};{entry.Pulse};{timestamp}";
         var url = "shortcuts://run-shortcut"
             + $"?name={Uri.EscapeDataString(shortcutName)}"
             + "&input=text"
