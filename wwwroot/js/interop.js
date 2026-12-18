@@ -12,6 +12,7 @@
 
     let databasePromise = null;
     let autoAdvanceInstalled = false;
+    let persistenceStatus = { supported: false, persisted: false };
     const chartInstances = new WeakMap();
 
     function requestToPromise(request) {
@@ -95,7 +96,23 @@
             console.warn('CardioLog: persistent storage request failed.', error);
         }
 
-        return { supported, persisted };
+        persistenceStatus = { supported, persisted };
+        return persistenceStatus;
+    }
+
+    function getPersistenceStatus() {
+        return { supported: persistenceStatus.supported, persisted: persistenceStatus.persisted };
+    }
+
+    function isStandalone() {
+        try {
+            const matchesDisplayMode = typeof window.matchMedia === 'function'
+                && window.matchMedia('(display-mode: standalone)').matches;
+            const iosStandalone = window.navigator.standalone === true;
+            return Boolean(matchesDisplayMode || iosStandalone);
+        } catch (error) {
+            return false;
+        }
     }
 
     async function getAllMeasurements() {
@@ -588,7 +605,11 @@
             deleteMeasurement,
             getSettings,
             putSettings,
-            mergeMeasurements
+            mergeMeasurements,
+            getPersistenceStatus
+        },
+        pwa: {
+            isStandalone
         },
         shortcuts: {
             launch: launchShortcut

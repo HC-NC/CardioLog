@@ -24,6 +24,8 @@
     --success-border: #a7f3d0;
     --success-text: #065f46;
     --warning-color: #f59e0b;
+    --warning-soft: #fffbeb;
+    --warning-border: #fde68a;
     --warning-text: #b45309;
     --info-soft: #eff6ff;
     --info-border: #bfdbfe;
@@ -76,6 +78,8 @@
     --success-border: rgba(52, 211, 153, 0.38);
     --success-text: #6ee7b7;
     --warning-color: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.12);
+    --warning-border: rgba(251, 191, 36, 0.38);
     --warning-text: #fcd34d;
     --info-soft: rgba(96, 165, 250, 0.14);
     --info-border: rgba(96, 165, 250, 0.38);
@@ -116,6 +120,8 @@
         --success-border: rgba(52, 211, 153, 0.38);
         --success-text: #6ee7b7;
         --warning-color: #fbbf24;
+        --warning-soft: rgba(251, 191, 36, 0.12);
+        --warning-border: rgba(251, 191, 36, 0.38);
         --warning-text: #fcd34d;
         --info-soft: rgba(96, 165, 250, 0.14);
         --info-border: rgba(96, 165, 250, 0.38);
@@ -371,6 +377,59 @@ h2 {
     border: 1px solid transparent;
     border-radius: 12px;
     font-size: 0.9rem;
+}
+
+.safety-notice {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0 0 1rem;
+    padding: 0.8rem 0.55rem 0.8rem 0.95rem;
+    border: 1px solid var(--warning-border);
+    border-radius: 14px;
+    background: var(--warning-soft);
+    color: var(--text-primary);
+}
+
+.safety-notice-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.safety-notice-title {
+    margin: 0;
+    color: var(--warning-text);
+    font-size: 0.92rem;
+    font-weight: 700;
+}
+
+.safety-notice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.84rem;
+}
+
+.safety-notice-link {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-height: 44px;
+    color: var(--accent-strong);
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.safety-notice-dismiss {
+    flex: 0 0 auto;
+    color: var(--warning-text);
 }
 
 .alert-error {
@@ -1170,6 +1229,14 @@ input[type="number"] {
     flex-wrap: wrap;
     gap: 0.5rem;
     margin-top: 0.9rem;
+}
+
+.backup-freshness {
+    margin: 0.5rem 0 0;
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 
 .settings-form .settings-actions {

@@ -490,11 +490,13 @@ else
 
         try
         {
+            var backupAt = DateTimeOffset.Now;
             var ordered = _reportEntries.OrderBy(entry => entry.Timestamp).ToArray();
             var bytes = Export.CreateCsv(ordered);
             var fileName = $"cardiolog-{analytics.Range.Start:yyyyMMdd}-{analytics.Range.End:yyyyMMdd}.csv";
 
             await ShareOrDownloadAsync(fileName, "text/csv", bytes);
+            await RecordBackupAsync(backupAt);
             _status = Loc.FormatPlural(
                 ordered.Length,
                 LocalizationKey.ReportCsvExportedOne,
@@ -524,11 +526,12 @@ else
 
         try
         {
+            var backupAt = DateTimeOffset.Now;
             var document = new DataExportDocument
             {
-                ExportedAt = DateTimeOffset.Now,
+                ExportedAt = backupAt,
                 Measurements = _reportEntries.OrderBy(entry => entry.Timestamp).ToArray(),
-                Settings = _settings
+                Settings = _settings with { LastBackupAt = backupAt }
             };
 
             var json = Export.CreateJson(document);
@@ -536,6 +539,7 @@ else
             var fileName = $"cardiolog-{analytics.Range.Start:yyyyMMdd}-{analytics.Range.End:yyyyMMdd}.json";
 
             await ShareOrDownloadAsync(fileName, "application/json", bytes);
+            await RecordBackupAsync(backupAt);
             _status = Loc.FormatPlural(
                 document.Measurements.Count,
                 LocalizationKey.ReportJsonExportedOne,
@@ -560,6 +564,13 @@ else
         {
             await Export.DownloadFileAsync(fileName, contentType, contents);
         }
+    }
+
+    private async Task RecordBackupAsync(DateTimeOffset backupAt)
+    {
+        var updated = _settings with { LastBackupAt = backupAt };
+        await Storage.SaveSettingsAsync(updated);
+        _settings = updated;
     }
 
     private bool IsHigh(MeasurementEntry entry) =>

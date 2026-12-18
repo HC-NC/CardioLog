@@ -101,13 +101,16 @@ public sealed class GitHubSyncService : IGitHubSyncService
                 return Failure(StatusErrorKey(putResponse.StatusCode));
             }
 
+            var completedAt = DateTimeOffset.Now;
+            await TryRecordBackupAsync(completedAt);
+
             return new GitHubSyncResult(
                 true,
                 _localization.Format(
                     LocalizationKey.SettingsGitHubPushSuccess,
                     connection.Repo,
                     connection.Branch),
-                DateTimeOffset.Now);
+                completedAt);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -219,6 +222,21 @@ public sealed class GitHubSyncService : IGitHubSyncService
         catch (ArgumentException)
         {
             return Failure(LocalizationKey.SettingsGitHubSchemaError);
+        }
+    }
+
+    private async Task TryRecordBackupAsync(DateTimeOffset backupAt)
+    {
+        try
+        {
+            var current = await _storage.GetSettingsAsync(CancellationToken.None);
+            await _storage.SaveSettingsAsync(
+                current with { LastBackupAt = backupAt },
+                CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            // Backup freshness metadata is advisory; the uploaded backup already succeeded.
         }
     }
 

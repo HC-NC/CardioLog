@@ -96,6 +96,15 @@ public enum LocalizationKey
     HomeDiaHint,
     HomePulseHint,
 
+    // Storage and backup safety notice
+    SafetyNoticeAria,
+    SafetyNoticeTitle,
+    SafetyNoticeNonStandalone,
+    SafetyNoticeBackupStale,
+    SafetyNoticeStorageNotPersisted,
+    SafetyNoticeBackupAction,
+    SafetyNoticeDismiss,
+
     // Period selector
     PeriodGroupAria,
     PeriodDays7,
@@ -250,6 +259,8 @@ public enum LocalizationKey
     SettingsSetupStep5,
     SettingsBackupHeading,
     SettingsBackupSubtitle,
+    SettingsLastBackup,
+    SettingsLastBackupNever,
     SettingsExportBackup,
     SettingsImportBackupLabel,
     SettingsImportBackupHint,

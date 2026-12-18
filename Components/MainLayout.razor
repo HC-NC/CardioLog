@@ -2,6 +2,7 @@
 @inject ILocalizationService Loc
 @inject IStorageService Storage
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 @implements IDisposable
 
 @if (_ready)
@@ -21,6 +22,39 @@
         </header>
 
         <main class="app-main" id="main-content">
+            @if (ShowSafetyNotice)
+            {
+                <aside class="safety-notice no-print" aria-label="@Loc[LocalizationKey.SafetyNoticeAria]">
+                    <div class="safety-notice-content" role="status">
+                        <p class="safety-notice-title">@Loc[LocalizationKey.SafetyNoticeTitle]</p>
+                        <ul class="safety-notice-list">
+                            @if (!_isStandalone)
+                            {
+                                <li>@Loc[LocalizationKey.SafetyNoticeNonStandalone]</li>
+                            }
+                            @if (HasStaleBackup)
+                            {
+                                <li>@Loc[LocalizationKey.SafetyNoticeBackupStale]</li>
+                            }
+                            @if (!_storageStatus.Persisted)
+                            {
+                                <li>@Loc[LocalizationKey.SafetyNoticeStorageNotPersisted]</li>
+                            }
+                        </ul>
+                        <a class="safety-notice-link" href="settings">@Loc[LocalizationKey.SafetyNoticeBackupAction]</a>
+                    </div>
+                    <button type="button"
+                            class="icon-button safety-notice-dismiss"
+                            aria-label="@Loc[LocalizationKey.SafetyNoticeDismiss]"
+                            title="@Loc[LocalizationKey.SafetyNoticeDismiss]"
+                            @onclick="DismissSafetyNotice">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 6l12 12M18 6L6 18" />
+                        </svg>
+                    </button>
+                </aside>
+            }
+
             @Body
         </main>
 
@@ -29,23 +63,63 @@
 }
 
 @code {
+    private const int BackupStaleDays = 30;
+
     private bool _ready;
+    private bool _disposed;
+    private bool _safetyDismissed;
+    private bool _isStandalone = true;
+    private AppSettings _settings = new();
+    private StoragePersistenceStatus _storageStatus = new(false, false);
+    private int _readingCount;
+
+    private bool HasStaleBackup =>
+        !_settings.AutoSyncGitHub
+        && _readingCount > 0
+        && (_settings.LastBackupAt is not { } lastBackup
+            || lastBackup < DateTimeOffset.Now.AddDays(-BackupStaleDays));
+
+    private bool ShowSafetyNotice =>
+        _ready
+        && !_safetyDismissed
+        && (!_isStandalone || HasStaleBackup || !_storageStatus.Persisted);
 
     protected override async Task OnInitializedAsync()
     {
         Loc.OnLanguageChanged += HandleLanguageChanged;
+        Nav.LocationChanged += HandleLocationChanged;
 
         try
         {
             await Loc.InitializeAsync();
-
-            var settings = await Storage.GetSettingsAsync();
-            await JS.InvokeVoidAsync("cardioLog.theme.apply", NormalizeTheme(settings.Theme));
         }
         catch (Exception)
         {
-            // Keep the English fallback and the Auto theme if local storage or
-            // JS interop is unavailable.
+            // Keep the English fallback if localization initialization fails.
+        }
+
+        try
+        {
+            await Storage.InitializeAsync();
+            _settings = await Storage.GetSettingsAsync();
+            _storageStatus = await Storage.GetPersistenceStatusAsync();
+            _readingCount = (await Storage.GetMeasurementsAsync()).Count;
+
+            try
+            {
+                _isStandalone = await JS.InvokeAsync<bool>("cardioLog.pwa.isStandalone");
+            }
+            catch (Exception)
+            {
+                // If display-mode detection is unavailable, avoid a false browser-tab warning.
+                _isStandalone = true;
+            }
+
+            await JS.InvokeVoidAsync("cardioLog.theme.apply", NormalizeTheme(_settings.Theme));
+        }
+        catch (Exception)
+        {
+            // Keep the app shell usable even if local storage or JS interop is unavailable.
         }
         finally
         {
@@ -53,16 +127,49 @@
         }
     }
 
-    private static string NormalizeTheme(string? theme) =>
-        theme is "light" or "dark" ? theme : "auto";
-
     private void HandleLanguageChanged()
     {
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void HandleLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        if (_ready && !_disposed)
+        {
+            _ = InvokeAsync(RefreshSafetyAsync);
+        }
+    }
+
+    private async Task RefreshSafetyAsync()
+    {
+        try
+        {
+            _settings = await Storage.GetSettingsAsync();
+            _readingCount = (await Storage.GetMeasurementsAsync()).Count;
+
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        }
+        catch (Exception)
+        {
+            // Safety notices are advisory; navigation must not fail because of a refresh error.
+        }
+    }
+
+    private void DismissSafetyNotice()
+    {
+        _safetyDismissed = true;
+    }
+
+    private static string NormalizeTheme(string? theme) =>
+        theme is "light" or "dark" ? theme : "auto";
+
     public void Dispose()
     {
+        _disposed = true;
         Loc.OnLanguageChanged -= HandleLanguageChanged;
+        Nav.LocationChanged -= HandleLocationChanged;
     }
 }

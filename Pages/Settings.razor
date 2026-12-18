@@ -194,6 +194,13 @@ else
             <div class="settings-card-heading">
                 <h2 id="backup-heading">@Loc[LocalizationKey.SettingsBackupHeading]</h2>
                 <p class="subtle">@Loc[LocalizationKey.SettingsBackupSubtitle]</p>
+                <p class="backup-freshness">
+                    @(_settings.LastBackupAt is { } lastBackup
+                        ? Loc.Format(
+                            LocalizationKey.SettingsLastBackup,
+                            lastBackup.ToLocalTime().ToString("g", Loc.Culture))
+                        : Loc[LocalizationKey.SettingsLastBackupNever])
+                </p>
             </div>
 
             <div class="settings-actions">
@@ -634,12 +641,13 @@ else
 
         try
         {
+            var backupAt = DateTimeOffset.Now;
             var entries = await Storage.GetMeasurementsAsync();
             var document = new DataExportDocument
             {
-                ExportedAt = DateTimeOffset.Now,
+                ExportedAt = backupAt,
                 Measurements = entries.OrderBy(entry => entry.Timestamp).ToArray(),
-                Settings = await Storage.GetSettingsAsync()
+                Settings = (await Storage.GetSettingsAsync()) with { LastBackupAt = backupAt }
             };
 
             var json = Export.CreateJson(document);
@@ -651,6 +659,8 @@ else
             {
                 await Export.DownloadFileAsync(fileName, "application/json", bytes);
             }
+
+            await RecordBackupAsync(backupAt);
 
             _backupStatus = Loc.FormatPlural(
                 entries.Count,
@@ -814,6 +824,11 @@ else
         try
         {
             var result = await GitHubSync.PushBackupAsync();
+            if (result.Succeeded)
+            {
+                _settings = _settings with { LastBackupAt = result.CompletedAt ?? DateTimeOffset.Now };
+            }
+
             ShowSyncResult(result, LocalizationKey.SettingsGitHubPushComplete);
         }
         catch (Exception ex)
@@ -858,6 +873,13 @@ else
         {
             _gitHubBusy = false;
         }
+    }
+
+    private async Task RecordBackupAsync(DateTimeOffset backupAt)
+    {
+        var updated = (await Storage.GetSettingsAsync()) with { LastBackupAt = backupAt };
+        await Storage.SaveSettingsAsync(updated);
+        _settings = updated;
     }
 
     private void ShowSyncResult(GitHubSyncResult result, LocalizationKey completionKey)

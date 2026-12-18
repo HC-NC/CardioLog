@@ -56,6 +56,18 @@ public sealed class IndexedDbStorageService : IStorageService
         }
     }
 
+    public async Task<StoragePersistenceStatus> GetPersistenceStatusAsync(
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureInitializedAsync(cancellationToken);
+
+        var status = await _js.InvokeAsync<StoragePersistenceStatus?>(
+            "cardioLog.storage.getPersistenceStatus",
+            cancellationToken);
+
+        return status ?? new StoragePersistenceStatus(false, false);
+    }
+
     public async Task<IReadOnlyList<MeasurementEntry>> GetMeasurementsAsync(
         CancellationToken cancellationToken = default)
     {

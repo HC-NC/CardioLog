@@ -14,6 +14,12 @@ public interface IStorageService
     /// </summary>
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Returns the browser's best-effort persistent-storage status after initialization.
+    /// </summary>
+    Task<StoragePersistenceStatus> GetPersistenceStatusAsync(
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<MeasurementEntry>> GetMeasurementsAsync(
         CancellationToken cancellationToken = default);
 

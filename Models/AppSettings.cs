@@ -37,4 +37,10 @@ public sealed record AppSettings
     public string? GitHubToken { get; init; }
 
     public bool AutoSyncGitHub { get; init; }
+
+    /// <summary>
+    /// Local time of the last completed JSON/CSV backup export or GitHub push.
+    /// Null when no backup has been recorded on this device.
+    /// </summary>
+    public DateTimeOffset? LastBackupAt { get; init; }
 }
