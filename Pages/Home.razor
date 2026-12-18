@@ -53,7 +53,10 @@ else
 
         <div class="vitals-grid" data-auto-advance-group>
             <div class="field vital-field">
-                <label for="sys">@Loc[LocalizationKey.LabelSystolic] <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span></label>
+                <label for="sys" class="vital-label">
+                    <span class="vital-name">@Loc[LocalizationKey.LabelSystolicEntry]</span>
+                    <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span>
+                </label>
                 <input id="sys"
                        type="number"
                        inputmode="numeric"
@@ -63,6 +66,7 @@ else
                        placeholder="120"
                        enterkeyhint="next"
                        autocomplete="off"
+                       aria-label="@($"{Loc[LocalizationKey.LabelSystolic]}, {Loc[LocalizationKey.UnitMmHg]}")"
                        data-auto-advance="true"
                        data-advance-length="3"
                        @bind="_sys"
@@ -70,7 +74,10 @@ else
             </div>
 
             <div class="field vital-field">
-                <label for="dia">@Loc[LocalizationKey.LabelDiastolic] <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span></label>
+                <label for="dia" class="vital-label">
+                    <span class="vital-name">@Loc[LocalizationKey.LabelDiastolicEntry]</span>
+                    <span class="unit">@Loc[LocalizationKey.UnitMmHg]</span>
+                </label>
                 <input id="dia"
                        type="number"
                        inputmode="numeric"
@@ -80,6 +87,7 @@ else
                        placeholder="80"
                        enterkeyhint="next"
                        autocomplete="off"
+                       aria-label="@($"{Loc[LocalizationKey.LabelDiastolic]}, {Loc[LocalizationKey.UnitMmHg]}")"
                        data-auto-advance="true"
                        data-advance-length="3"
                        @bind="_dia"
@@ -87,7 +95,10 @@ else
             </div>
 
             <div class="field vital-field">
-                <label for="pulse">@Loc[LocalizationKey.LabelPulse] <span class="unit">@Loc[LocalizationKey.UnitBpm]</span></label>
+                <label for="pulse" class="vital-label">
+                    <span class="vital-name">@Loc[LocalizationKey.LabelPulse]</span>
+                    <span class="unit">@Loc[LocalizationKey.UnitBpm]</span>
+                </label>
                 <input id="pulse"
                        type="number"
                        inputmode="numeric"
@@ -97,6 +108,7 @@ else
                        placeholder="70"
                        enterkeyhint="done"
                        autocomplete="off"
+                       aria-label="@($"{Loc[LocalizationKey.LabelPulse]}, {Loc[LocalizationKey.UnitBpm]}")"
                        @bind="_pulse"
                        @bind:event="oninput" />
             </div>

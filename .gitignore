@@ -429,3 +429,6 @@ FodyWeavers.xsd
 .idea/
 .vscode/
 
+#private
+devcert.key
+devcert.pem

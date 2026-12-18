@@ -22,6 +22,8 @@ public enum LocalizationKey
     UnitBpm,
     LabelSystolic,
     LabelDiastolic,
+    LabelSystolicEntry,
+    LabelDiastolicEntry,
     LabelPulse,
     LabelPulsePressure,
     LabelSysShort,

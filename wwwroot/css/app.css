@@ -397,6 +397,7 @@ h2 {
     display: flex;
     flex-direction: column;
     gap: 1rem;
+    min-width: 0;
     padding: 1rem;
 }
 
@@ -450,17 +451,61 @@ input::placeholder {
     color: var(--text-secondary);
 }
 
+/* iOS Safari gives date/time controls an intrinsic minimum width that can push
+   them past the card padding. Constrain the box and normalize the WebKit
+   control styling; the native picker still opens on tap. */
+input[type="datetime-local"],
+input[type="date"],
+input[type="time"] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+    line-height: normal;
+}
+
 .vitals-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.6rem;
+    align-items: end;
 }
 
-.vital-field label {
+.vital-field {
+    display: grid;
+    grid-template-rows: 3rem auto;
+    row-gap: 0.4rem;
+    align-content: end;
+    min-width: 0;
+}
+
+.vital-label {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.1rem;
+    min-width: 0;
     text-align: center;
+    line-height: 1.2;
+}
+
+.vital-label .vital-name {
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.vital-label .unit {
+    margin-left: 0;
+    font-size: 0.72rem;
+    line-height: 1.15;
 }
 
 .vital-field input {
+    min-width: 0;
     min-height: 66px;
     padding: 0.55rem 0.25rem;
     font-size: 1.6rem;
@@ -720,14 +765,23 @@ input[type="number"] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem;
+    min-width: 0;
+    max-width: 100%;
     padding: 0.8rem;
     border: 1px solid var(--border);
     border-radius: 14px;
     background: var(--bg-surface);
 }
 
-.custom-range input {
+.custom-range .field {
     min-width: 0;
+}
+
+.custom-range input {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     min-height: 44px;
     padding: 0.55rem 0.65rem;
 }
