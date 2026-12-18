@@ -83,6 +83,18 @@ public enum LocalizationKey
     HomeContextRequired,
     HomeGitHubSyncSuccess,
     HomeGitHubSyncError,
+    HomeEditReading,
+    HomeEditReadingAria,
+    HomeEditingStatus,
+    HomeEditTimestampLocked,
+    HomeUpdateReading,
+    HomeUpdatedStatus,
+    HomeCancelEdit,
+    HomeUndoDelete,
+    HomeDeleteUndone,
+    HomeSysHint,
+    HomeDiaHint,
+    HomePulseHint,
 
     // Period selector
     PeriodGroupAria,

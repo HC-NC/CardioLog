@@ -404,6 +404,29 @@
         return true;
     }
 
+    function focusElement(id) {
+        if (!id) {
+            return false;
+        }
+
+        const element = document.getElementById(id);
+        if (!(element instanceof HTMLElement)) {
+            return false;
+        }
+
+        element.focus();
+
+        if (element instanceof HTMLInputElement
+            && element.type !== 'datetime-local'
+            && element.type !== 'date'
+            && element.type !== 'time'
+            && typeof element.select === 'function') {
+            element.select();
+        }
+
+        return true;
+    }
+
     function installNumericAutoAdvance() {
         if (autoAdvanceInstalled) {
             return;
@@ -606,6 +629,7 @@
         },
         ui: {
             installNumericAutoAdvance,
+            focusElement,
             print: printPage
         }
     };

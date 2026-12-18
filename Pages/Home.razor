@@ -3,6 +3,7 @@
 @inject IHealthBridgeService HealthBridge
 @inject IGitHubSyncService GitHubSync
 @inject ILocalizationService Loc
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>@Loc[LocalizationKey.HomePageTitle]</PageTitle>
@@ -41,14 +42,40 @@ else if (!_storageReady)
 }
 else
 {
+    @if (_editingEntry is not null)
+    {
+        <div class="editing-banner" role="status">
+            <span>@Loc.Format(LocalizationKey.HomeEditingStatus, FormatTimestamp(_editingEntry.Timestamp))</span>
+            <button type="button" class="btn btn-secondary btn-compact" @onclick="CancelEdit">
+                @Loc[LocalizationKey.HomeCancelEdit]
+            </button>
+        </div>
+    }
+
+    @if (_validationError is not null)
+    {
+        <div id="vitals-error" class="alert alert-error" role="alert">@_validationError</div>
+    }
+
     <form class="card entry-card" autocomplete="off" novalidate @onsubmit="SaveAsync" @onsubmit:preventDefault>
         <div class="field">
             <label for="timestamp">@Loc[LocalizationKey.LabelDateAndTime]</label>
             <input id="timestamp"
                    type="datetime-local"
                    step="60"
+                   disabled="@(_editingEntry is not null)"
+                   aria-invalid="@(_timestampError is not null ? "true" : null)"
+                   aria-describedby="@TimestampDescribedBy"
                    @bind="_timestampLocal"
                    @bind:format="yyyy-MM-ddTHH:mm" />
+            @if (_editingEntry is not null)
+            {
+                <p id="timestamp-hint" class="field-hint">@Loc[LocalizationKey.HomeEditTimestampLocked]</p>
+            }
+            @if (_timestampError is not null)
+            {
+                <p id="timestamp-error" class="field-error" role="alert">@_timestampError</p>
+            }
         </div>
 
         <div class="vitals-grid" data-auto-advance-group>
@@ -67,10 +94,17 @@ else
                        enterkeyhint="next"
                        autocomplete="off"
                        aria-label="@($"{Loc[LocalizationKey.LabelSystolic]}, {Loc[LocalizationKey.UnitMmHg]}")"
+                       aria-invalid="@(_sysError is not null ? "true" : null)"
+                       aria-describedby="@DescribedBy("sys-hint", _sysError is not null ? "sys-error" : null, _validationError is not null ? "vitals-error" : null)"
                        data-auto-advance="true"
                        data-advance-length="3"
                        @bind="_sys"
                        @bind:event="oninput" />
+                <p id="sys-hint" class="field-hint vital-hint">@Loc.Format(LocalizationKey.HomeSysHint, Loc[LocalizationKey.UnitMmHg])</p>
+                @if (_sysError is not null)
+                {
+                    <p id="sys-error" class="field-error" role="alert">@_sysError</p>
+                }
             </div>
 
             <div class="field vital-field">
@@ -88,10 +122,17 @@ else
                        enterkeyhint="next"
                        autocomplete="off"
                        aria-label="@($"{Loc[LocalizationKey.LabelDiastolic]}, {Loc[LocalizationKey.UnitMmHg]}")"
+                       aria-invalid="@(_diaError is not null ? "true" : null)"
+                       aria-describedby="@DescribedBy("dia-hint", _diaError is not null ? "dia-error" : null, _validationError is not null ? "vitals-error" : null)"
                        data-auto-advance="true"
                        data-advance-length="3"
                        @bind="_dia"
                        @bind:event="oninput" />
+                <p id="dia-hint" class="field-hint vital-hint">@Loc.Format(LocalizationKey.HomeDiaHint, Loc[LocalizationKey.UnitMmHg])</p>
+                @if (_diaError is not null)
+                {
+                    <p id="dia-error" class="field-error" role="alert">@_diaError</p>
+                }
             </div>
 
             <div class="field vital-field">
@@ -109,20 +150,34 @@ else
                        enterkeyhint="done"
                        autocomplete="off"
                        aria-label="@($"{Loc[LocalizationKey.LabelPulse]}, {Loc[LocalizationKey.UnitBpm]}")"
+                       aria-invalid="@(_pulseError is not null ? "true" : null)"
+                       aria-describedby="@DescribedBy("pulse-hint", _pulseError is not null ? "pulse-error" : null)"
                        @bind="_pulse"
                        @bind:event="oninput" />
+                <p id="pulse-hint" class="field-hint vital-hint">@Loc.Format(LocalizationKey.HomePulseHint, Loc[LocalizationKey.UnitBpm])</p>
+                @if (_pulseError is not null)
+                {
+                    <p id="pulse-error" class="field-error" role="alert">@_pulseError</p>
+                }
             </div>
         </div>
 
         <div class="field-row">
             <div class="field">
                 <label for="context">@Loc[LocalizationKey.LabelContext]</label>
-                <select id="context" @bind="_contextTag">
+                <select id="context"
+                        aria-invalid="@(_contextError is not null ? "true" : null)"
+                        aria-describedby="@(_contextError is not null ? "context-error" : null)"
+                        @bind="_contextTag">
                     @foreach (var tag in ContextTags)
                     {
                         <option value="@tag">@Loc.TranslateContextTag(tag)</option>
                     }
                 </select>
+                @if (_contextError is not null)
+                {
+                    <p id="context-error" class="field-error" role="alert">@_contextError</p>
+                }
             </div>
 
             <div class="field">
@@ -137,7 +192,9 @@ else
         </div>
 
         <button type="submit" class="btn btn-primary btn-save" disabled="@_saving">
-            @(_saving ? Loc[LocalizationKey.CommonSaving] : Loc[LocalizationKey.HomeSaveReading])
+            @(_saving
+                ? Loc[LocalizationKey.CommonSaving]
+                : Loc[_editingEntry is not null ? LocalizationKey.HomeUpdateReading : LocalizationKey.HomeSaveReading])
         </button>
     </form>
 
@@ -180,24 +237,47 @@ else
                             }
                         </div>
 
-                        <button type="button"
-                                class="icon-button"
-                                aria-label="@DeleteLabel(entry)"
-                                title="@Loc[LocalizationKey.HomeDeleteTitle]"
-                                @onclick="() => DeleteAsync(entry.Id)">
-                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6" />
-                            </svg>
-                        </button>
+                        <div class="entry-actions">
+                            <button type="button"
+                                    class="icon-button"
+                                    aria-label="@EditLabel(entry)"
+                                    title="@Loc[LocalizationKey.HomeEditReading]"
+                                    @onclick="() => BeginEdit(entry)">
+                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 20h4l10-10-4-4L4 16v4zM13.5 6.5l4 4" />
+                                </svg>
+                            </button>
+
+                            <button type="button"
+                                    class="icon-button icon-button-danger"
+                                    aria-label="@DeleteLabel(entry)"
+                                    title="@Loc[LocalizationKey.HomeDeleteTitle]"
+                                    @onclick="() => DeleteAsync(entry.Id)">
+                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v6M14 11v6" />
+                                </svg>
+                            </button>
+                        </div>
                     </li>
                 }
             </ul>
         }
     </section>
+
+    @if (_undoEntry is not null)
+    {
+        <div class="undo-toast" role="status" aria-live="polite">
+            <span class="undo-toast-text">@Loc[LocalizationKey.HomeDeletedStatus]</span>
+            <button type="button" class="btn btn-secondary btn-toast" @onclick="UndoDeleteAsync">
+                @Loc[LocalizationKey.HomeUndoDelete]
+            </button>
+        </div>
+    }
 }
 
 @code {
     private const int RecentCount = 5;
+    private const int UndoWindowMilliseconds = 8000;
 
     private static readonly string[] ContextTags =
         ["Morning", "Evening", "Spike", "Medication", "Other"];
@@ -221,12 +301,48 @@ else
     private string _contextTag = "Other";
     private string? _note;
 
+    private MeasurementEntry? _editingEntry;
+    private MeasurementEntry? _undoEntry;
+    private CancellationTokenSource? _undoCts;
+    private string? _focusTargetId;
+
+    private string? _validationError;
+    private string? _timestampError;
+    private string? _sysError;
+    private string? _diaError;
+    private string? _pulseError;
+    private string? _contextError;
+
+    private string? TimestampDescribedBy => DescribedBy(
+        _editingEntry is not null ? "timestamp-hint" : null,
+        _timestampError is not null ? "timestamp-error" : null);
+
     protected override async Task OnInitializedAsync()
     {
         Loc.OnLanguageChanged += HandleLanguageChanged;
         await Loc.InitializeAsync();
         ResetFormForNow();
         await LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusTargetId is null)
+        {
+            return;
+        }
+
+        var targetId = _focusTargetId;
+        _focusTargetId = null;
+
+        try
+        {
+            await JS.InvokeVoidAsync("cardioLog.ui.focusElement", targetId);
+        }
+        catch (Exception)
+        {
+            // Focus management is an accessibility enhancement; the visible error remains.
+        }
     }
 
     private void HandleLanguageChanged()
@@ -237,6 +353,8 @@ else
     public void Dispose()
     {
         _disposed = true;
+        _undoCts?.Cancel();
+        _undoCts?.Dispose();
         Loc.OnLanguageChanged -= HandleLanguageChanged;
     }
 
@@ -286,6 +404,7 @@ else
         }
 
         _error = null;
+        _validationError = null;
         _status = null;
         _gitHubSyncStatus = null;
 
@@ -294,6 +413,7 @@ else
             return;
         }
 
+        var wasEditing = _editingEntry is not null;
         _saving = true;
         try
         {
@@ -301,7 +421,7 @@ else
             await RefreshRecentAsync();
 
             _status = Loc.Format(
-                LocalizationKey.HomeSavedStatus,
+                wasEditing ? LocalizationKey.HomeUpdatedStatus : LocalizationKey.HomeSavedStatus,
                 entry.Sys,
                 entry.Dia,
                 Loc[LocalizationKey.UnitMmHg],
@@ -314,7 +434,7 @@ else
                 _ = AutoSyncGitHubAsync();
             }
 
-            if (_settings.EnableHealthShortcut && !string.IsNullOrWhiteSpace(_settings.ShortcutName))
+            if (!wasEditing && _settings.EnableHealthShortcut && !string.IsNullOrWhiteSpace(_settings.ShortcutName))
             {
                 _ = TriggerShortcutAsync(entry, _settings.ShortcutName);
             }
@@ -329,20 +449,131 @@ else
         }
     }
 
+    private void BeginEdit(MeasurementEntry entry)
+    {
+        _editingEntry = entry;
+        _timestampLocal = entry.Timestamp.ToLocalTime().DateTime;
+        _sys = entry.Sys;
+        _dia = entry.Dia;
+        _pulse = entry.Pulse;
+        _contextTag = entry.ContextTag;
+        _note = entry.Note;
+        _error = null;
+        _status = null;
+        _gitHubSyncStatus = null;
+        ClearValidation();
+        _focusTargetId = "sys";
+    }
+
+    private void CancelEdit()
+    {
+        _error = null;
+        _status = null;
+        ResetFormForNow();
+        _focusTargetId = "sys";
+    }
+
     private async Task DeleteAsync(Guid id)
     {
         _error = null;
         _status = null;
 
+        var entry = _recent.FirstOrDefault(candidate => candidate.Id == id);
+
         try
         {
             var deleted = await Storage.DeleteMeasurementAsync(id);
             await RefreshRecentAsync();
-            _status = Loc[deleted ? LocalizationKey.HomeDeletedStatus : LocalizationKey.HomeAlreadyDeletedStatus];
+
+            if (!deleted)
+            {
+                _status = Loc[LocalizationKey.HomeAlreadyDeletedStatus];
+                return;
+            }
+
+            if (_editingEntry?.Id == id)
+            {
+                ResetFormForNow();
+            }
+
+            if (entry is null)
+            {
+                _status = Loc[LocalizationKey.HomeDeletedStatus];
+                return;
+            }
+
+            _undoEntry = entry;
+            StartUndoTimer(id);
         }
         catch (Exception ex)
         {
             _error = Loc.Format(LocalizationKey.HomeDeleteError, ex.Message);
+        }
+    }
+
+    private void StartUndoTimer(Guid id)
+    {
+        _undoCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _undoCts = cts;
+        _ = ClearUndoAfterDelayAsync(id, cts);
+    }
+
+    private async Task ClearUndoAfterDelayAsync(Guid id, CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(UndoWindowMilliseconds, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_undoCts, cts))
+            {
+                _undoCts = null;
+            }
+
+            cts.Dispose();
+        }
+
+        await InvokeAsync(() =>
+        {
+            if (_undoEntry?.Id == id)
+            {
+                _undoEntry = null;
+                StateHasChanged();
+            }
+        });
+    }
+
+    private async Task UndoDeleteAsync()
+    {
+        var entry = _undoEntry;
+        if (entry is null)
+        {
+            return;
+        }
+
+        _undoEntry = null;
+        _undoCts?.Cancel();
+        _undoCts = null;
+        _error = null;
+        _status = null;
+
+        try
+        {
+            await Storage.SaveMeasurementAsync(entry);
+            await RefreshRecentAsync();
+            _status = Loc[LocalizationKey.HomeDeleteUndone];
+        }
+        catch (Exception ex)
+        {
+            _undoEntry = entry;
+            StartUndoTimer(entry.Id);
+            _error = Loc.Format(LocalizationKey.HomeSaveError, ex.Message);
         }
     }
 
@@ -406,49 +637,19 @@ else
     {
         entry = null;
 
-        if (_timestampLocal is not DateTime localTimestamp)
+        if (!ValidateInput(out _))
         {
-            _error = Loc[LocalizationKey.HomeDateTimeRequired];
             return false;
         }
 
-        if (_sys is not int sys || sys < 40 || sys > 300)
-        {
-            _error = Loc[LocalizationKey.HomeSysRange];
-            return false;
-        }
-
-        if (_dia is not int dia || dia < 20 || dia > 200)
-        {
-            _error = Loc[LocalizationKey.HomeDiaRange];
-            return false;
-        }
-
-        if (_pulse is not int pulse || pulse < 20 || pulse > 250)
-        {
-            _error = Loc[LocalizationKey.HomePulseRange];
-            return false;
-        }
-
-        if (sys <= dia)
-        {
-            _error = Loc[LocalizationKey.HomeSysHigher];
-            return false;
-        }
-
-        if (string.IsNullOrWhiteSpace(_contextTag))
-        {
-            _error = Loc[LocalizationKey.HomeContextRequired];
-            return false;
-        }
-
+        var editing = _editingEntry;
         entry = new MeasurementEntry
         {
-            Id = Guid.NewGuid(),
-            Timestamp = new DateTimeOffset(localTimestamp),
-            Sys = sys,
-            Dia = dia,
-            Pulse = pulse,
+            Id = editing?.Id ?? Guid.NewGuid(),
+            Timestamp = editing?.Timestamp ?? new DateTimeOffset(_timestampLocal!.Value),
+            Sys = _sys!.Value,
+            Dia = _dia!.Value,
+            Pulse = _pulse!.Value,
             ContextTag = _contextTag,
             Note = string.IsNullOrWhiteSpace(_note) ? null : _note.Trim()
         };
@@ -456,9 +657,82 @@ else
         return true;
     }
 
+    private bool ValidateInput(out DateTimeOffset timestamp)
+    {
+        timestamp = default;
+        ClearValidation();
+
+        if (_timestampLocal is not DateTime localTimestamp)
+        {
+            _timestampError = Loc[LocalizationKey.HomeDateTimeRequired];
+            _focusTargetId ??= "timestamp";
+        }
+        else if (_editingEntry is null)
+        {
+            timestamp = new DateTimeOffset(localTimestamp);
+        }
+        else
+        {
+            timestamp = _editingEntry.Timestamp;
+        }
+
+        if (_sys is not int sys || sys < 40 || sys > 300)
+        {
+            _sysError = Loc[LocalizationKey.HomeSysRange];
+            _focusTargetId ??= "sys";
+        }
+
+        if (_dia is not int dia || dia < 20 || dia > 200)
+        {
+            _diaError = Loc[LocalizationKey.HomeDiaRange];
+            _focusTargetId ??= "dia";
+        }
+
+        if (_pulse is not int pulse || pulse < 20 || pulse > 250)
+        {
+            _pulseError = Loc[LocalizationKey.HomePulseRange];
+            _focusTargetId ??= "pulse";
+        }
+
+        if (_sysError is null
+            && _diaError is null
+            && _sys is int systolic
+            && _dia is int diastolic
+            && systolic <= diastolic)
+        {
+            _validationError = Loc[LocalizationKey.HomeSysHigher];
+            _focusTargetId ??= "sys";
+        }
+
+        if (string.IsNullOrWhiteSpace(_contextTag))
+        {
+            _contextError = Loc[LocalizationKey.HomeContextRequired];
+            _focusTargetId ??= "context";
+        }
+
+        return _timestampError is null
+            && _sysError is null
+            && _diaError is null
+            && _pulseError is null
+            && _contextError is null
+            && _validationError is null;
+    }
+
+    private void ClearValidation()
+    {
+        _validationError = null;
+        _timestampError = null;
+        _sysError = null;
+        _diaError = null;
+        _pulseError = null;
+        _contextError = null;
+    }
+
     private void ResetFormForNow()
     {
         var now = DateTime.Now;
+        _editingEntry = null;
+        ClearValidation();
         _timestampLocal = now;
         _sys = null;
         _dia = null;
@@ -474,6 +748,12 @@ else
         _ => "Other"
     };
 
+    private static string? DescribedBy(params string?[] ids)
+    {
+        var present = ids.Where(id => !string.IsNullOrEmpty(id)).ToArray();
+        return present.Length == 0 ? null : string.Join(' ', present);
+    }
+
     private bool IsHigh(MeasurementEntry entry) =>
         entry.Sys >= _settings.HighSysThreshold || entry.Dia >= _settings.HighDiaThreshold;
 
@@ -487,6 +767,9 @@ else
 
     private string FormatTimestamp(DateTimeOffset timestamp) =>
         Loc.FormatShortDateTime(timestamp);
+
+    private string EditLabel(MeasurementEntry entry) =>
+        Loc.Format(LocalizationKey.HomeEditReadingAria, FormatTimestamp(entry.Timestamp));
 
     private string DeleteLabel(MeasurementEntry entry) =>
         Loc.Format(LocalizationKey.HomeDeleteReadingAria, FormatTimestamp(entry.Timestamp));
