@@ -63,15 +63,10 @@ else
             <input id="timestamp"
                    type="datetime-local"
                    step="60"
-                   disabled="@(_editingEntry is not null)"
                    aria-invalid="@(_timestampError is not null ? "true" : null)"
                    aria-describedby="@TimestampDescribedBy"
                    @bind="_timestampLocal"
-                   @bind:format="yyyy-MM-ddTHH:mm" />
-            @if (_editingEntry is not null)
-            {
-                <p id="timestamp-hint" class="field-hint">@Loc[LocalizationKey.HomeEditTimestampLocked]</p>
-            }
+                   @bind:format="yyyy-MM-ddTHH:mm:ss" />
             @if (_timestampError is not null)
             {
                 <p id="timestamp-error" class="field-error" role="alert">@_timestampError</p>
@@ -314,7 +309,6 @@ else
     private string? _contextError;
 
     private string? TimestampDescribedBy => DescribedBy(
-        _editingEntry is not null ? "timestamp-hint" : null,
         _timestampError is not null ? "timestamp-error" : null);
 
     protected override async Task OnInitializedAsync()
@@ -452,7 +446,7 @@ else
     private void BeginEdit(MeasurementEntry entry)
     {
         _editingEntry = entry;
-        _timestampLocal = entry.Timestamp.ToLocalTime().DateTime;
+        _timestampLocal = TruncateToMinute(entry.Timestamp.ToLocalTime().DateTime);
         _sys = entry.Sys;
         _dia = entry.Dia;
         _pulse = entry.Pulse;
@@ -646,7 +640,7 @@ else
         entry = new MeasurementEntry
         {
             Id = editing?.Id ?? Guid.NewGuid(),
-            Timestamp = editing?.Timestamp ?? new DateTimeOffset(_timestampLocal!.Value),
+            Timestamp = new DateTimeOffset(_timestampLocal!.Value),
             Sys = _sys!.Value,
             Dia = _dia!.Value,
             Pulse = _pulse!.Value,
@@ -667,13 +661,9 @@ else
             _timestampError = Loc[LocalizationKey.HomeDateTimeRequired];
             _focusTargetId ??= "timestamp";
         }
-        else if (_editingEntry is null)
-        {
-            timestamp = new DateTimeOffset(localTimestamp);
-        }
         else
         {
-            timestamp = _editingEntry.Timestamp;
+            timestamp = new DateTimeOffset(localTimestamp);
         }
 
         if (_sys is not int sys || sys < 40 || sys > 300)
@@ -733,13 +723,16 @@ else
         var now = DateTime.Now;
         _editingEntry = null;
         ClearValidation();
-        _timestampLocal = now;
+        _timestampLocal = TruncateToMinute(now);
         _sys = null;
         _dia = null;
         _pulse = null;
         _note = null;
         _contextTag = DefaultContextForHour(now.Hour);
     }
+
+    private static DateTime TruncateToMinute(DateTime value) =>
+        new(value.Year, value.Month, value.Day, value.Hour, value.Minute, 0, value.Kind);
 
     private static string DefaultContextForHour(int hour) => hour switch
     {

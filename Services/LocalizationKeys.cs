@@ -86,7 +86,6 @@ public enum LocalizationKey
     HomeEditReading,
     HomeEditReadingAria,
     HomeEditingStatus,
-    HomeEditTimestampLocked,
     HomeUpdateReading,
     HomeUpdatedStatus,
     HomeCancelEdit,
