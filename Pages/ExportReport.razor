@@ -124,6 +124,28 @@ else
                         <span class="report-stat-unit">@Loc.Plural(analytics.HighPressureDaysCount, LocalizationKey.CountDayOne, LocalizationKey.CountDayFew, LocalizationKey.CountDayMany)</span>
                         <span class="report-stat-sub">@Loc.Format(LocalizationKey.AnalyticsAtOrAbove, _settings.HighSysThreshold, _settings.HighDiaThreshold, Loc[LocalizationKey.UnitMmHg])</span>
                     </div>
+
+                    <div class="report-stat report-stat-wide">
+                        <span class="report-stat-label">@Loc[LocalizationKey.AnalyticsThresholdDistribution]</span>
+                        <div class="report-distribution-bar" aria-hidden="true">
+                            <span class="report-distribution-segment report-distribution-segment-below"
+                                  style="@($"width: {BarWidth(analytics.Distribution.BelowPercent)}")"></span>
+                            <span class="report-distribution-segment report-distribution-segment-high"
+                                  style="@($"width: {BarWidth(analytics.Distribution.AtOrAbovePercent)}")"></span>
+                        </div>
+                        <div class="report-distribution-legend">
+                            <div class="report-distribution-item">
+                                <span class="report-distribution-label">@Loc[LocalizationKey.AnalyticsBelowThreshold]</span>
+                                <strong>@FormatPercent(analytics.Distribution.BelowPercent)</strong>
+                                <span class="report-stat-sub">@Loc.Format(LocalizationKey.AnalyticsDistributionCount, analytics.Distribution.BelowCount, analytics.Distribution.Total)</span>
+                            </div>
+                            <div class="report-distribution-item">
+                                <span class="report-distribution-label">@Loc[LocalizationKey.AnalyticsAtOrAboveThreshold]</span>
+                                <strong>@FormatPercent(analytics.Distribution.AtOrAbovePercent)</strong>
+                                <span class="report-stat-sub">@Loc.Format(LocalizationKey.AnalyticsDistributionCount, analytics.Distribution.AtOrAboveCount, analytics.Distribution.Total)</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 @if (analytics.Min is { } minimums && analytics.Max is { } maximums)
@@ -548,6 +570,12 @@ else
 
     private string FormatAverage(double value) =>
         value.ToString("0.#", Loc.Culture);
+
+    private string FormatPercent(double value) =>
+        value.ToString("0.#", Loc.Culture) + "%";
+
+    private static string BarWidth(double percent) =>
+        percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
     private string FormatPair(double sys, double dia) =>
         $"{FormatAverage(sys)}/{FormatAverage(dia)}";

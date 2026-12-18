@@ -972,6 +972,91 @@ input[type="number"] {
     color: var(--warning-text);
 }
 
+.distribution-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.distribution-bar {
+    display: flex;
+    width: 100%;
+    height: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-elevated);
+}
+
+.distribution-segment {
+    height: 100%;
+}
+
+.distribution-segment-below {
+    background: var(--success-color);
+}
+
+.distribution-segment-high {
+    background: var(--danger-color);
+}
+
+.distribution-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin: 0;
+}
+
+.distribution-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 0.6rem;
+}
+
+.distribution-row dt {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.distribution-swatch {
+    flex: 0 0 auto;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.distribution-swatch-below {
+    background: var(--success-color);
+}
+
+.distribution-swatch-high {
+    background: var(--danger-color);
+}
+
+.distribution-row dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem;
+    margin: 0;
+}
+
+.distribution-row dd strong {
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.distribution-row dd span {
+    color: var(--muted);
+    font-size: 0.74rem;
+}
+
 .extrema-list {
     display: flex;
     flex-direction: column;
@@ -1298,6 +1383,57 @@ input[type="number"] {
 .report-stat-sub {
     color: var(--muted);
     font-size: 0.7rem;
+}
+
+.report-stat-wide {
+    grid-column: 1 / -1;
+}
+
+.report-distribution-bar {
+    display: flex;
+    width: 100%;
+    height: 9px;
+    margin: 0.15rem 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--bg-elevated);
+}
+
+.report-distribution-segment {
+    height: 100%;
+}
+
+.report-distribution-segment-below {
+    background: var(--success-color);
+}
+
+.report-distribution-segment-high {
+    background: var(--danger-color);
+}
+
+.report-distribution-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem 0.8rem;
+}
+
+.report-distribution-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.05rem;
+    min-width: 0;
+}
+
+.report-distribution-label {
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.report-distribution-item strong {
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .report-extremes {

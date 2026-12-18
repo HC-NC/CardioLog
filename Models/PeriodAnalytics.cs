@@ -7,6 +7,21 @@ public sealed record MetricAverage(
     double PulsePressure);
 
 /// <summary>
+/// Counts filtered readings below the configured thresholds versus at or above
+/// either threshold. Percentages are safe for an empty collection.
+/// </summary>
+public sealed record ThresholdDistribution(
+    int BelowCount,
+    int AtOrAboveCount)
+{
+    public int Total => BelowCount + AtOrAboveCount;
+
+    public double BelowPercent => Total == 0 ? 0 : BelowCount * 100d / Total;
+
+    public double AtOrAbovePercent => Total == 0 ? 0 : AtOrAboveCount * 100d / Total;
+}
+
+/// <summary>
 /// Minimum or maximum value for each metric together with the timestamp at which it occurred.
 /// </summary>
 public sealed record MetricExtrema(
@@ -37,5 +52,6 @@ public sealed record PeriodAnalytics(
     MetricAverage? Evening,
     MetricExtrema? Min,
     MetricExtrema? Max,
+    ThresholdDistribution Distribution,
     int HighPressureDaysCount,
     IReadOnlyList<ChartPoint> Series);

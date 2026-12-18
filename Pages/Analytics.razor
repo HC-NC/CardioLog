@@ -76,6 +76,40 @@ else
                         Variant="@HighDaysVariant"
                         CssClass="metric-wide" />
 
+            <MetricCard Title="@Loc[LocalizationKey.AnalyticsThresholdDistribution]" CssClass="metric-wide">
+                <div class="distribution-summary">
+                    <p class="metric-subtitle">@ThresholdSubtitle</p>
+                    <div class="distribution-bar" aria-hidden="true">
+                        <span class="distribution-segment distribution-segment-below"
+                              style="@($"width: {BarWidth(_analytics.Distribution.BelowPercent)}")"></span>
+                        <span class="distribution-segment distribution-segment-high"
+                              style="@($"width: {BarWidth(_analytics.Distribution.AtOrAbovePercent)}")"></span>
+                    </div>
+                    <dl class="distribution-list">
+                        <div class="distribution-row">
+                            <dt>
+                                <span class="distribution-swatch distribution-swatch-below" aria-hidden="true"></span>
+                                @Loc[LocalizationKey.AnalyticsBelowThreshold]
+                            </dt>
+                            <dd>
+                                <strong>@FormatPercent(_analytics.Distribution.BelowPercent)</strong>
+                                <span>@Loc.Format(LocalizationKey.AnalyticsDistributionCount, _analytics.Distribution.BelowCount, _analytics.Distribution.Total)</span>
+                            </dd>
+                        </div>
+                        <div class="distribution-row">
+                            <dt>
+                                <span class="distribution-swatch distribution-swatch-high" aria-hidden="true"></span>
+                                @Loc[LocalizationKey.AnalyticsAtOrAboveThreshold]
+                            </dt>
+                            <dd>
+                                <strong>@FormatPercent(_analytics.Distribution.AtOrAbovePercent)</strong>
+                                <span>@Loc.Format(LocalizationKey.AnalyticsDistributionCount, _analytics.Distribution.AtOrAboveCount, _analytics.Distribution.Total)</span>
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </MetricCard>
+
             @if (_analytics.Min is { } minimums)
             {
                 <MetricCard Title="@Loc[LocalizationKey.AnalyticsMinimums]" CssClass="metric-wide">
@@ -305,6 +339,12 @@ else
 
     private string FormatAverage(double value) =>
         value.ToString("0.#", Loc.Culture);
+
+    private string FormatPercent(double value) =>
+        value.ToString("0.#", Loc.Culture) + "%";
+
+    private static string BarWidth(double percent) =>
+        percent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
 
     private string FormatPair(double sys, double dia) =>
         $"{FormatAverage(sys)} / {FormatAverage(dia)}";

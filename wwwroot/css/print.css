@@ -87,6 +87,24 @@
         border-color: #cbd5e1 !important;
     }
 
+    .report-distribution-bar {
+        height: 2.5mm;
+        border-color: #cbd5e1 !important;
+        background: #f1f5f9 !important;
+    }
+
+    .report-distribution-segment-below {
+        background: #059669 !important;
+    }
+
+    .report-distribution-segment-high {
+        background: #dc2626 !important;
+    }
+
+    .report-distribution-label {
+        color: #374151 !important;
+    }
+
     .report-range,
     .report-extremes p,
     .report-note {

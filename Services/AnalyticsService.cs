@@ -38,8 +38,13 @@ public sealed class AnalyticsService : IAnalyticsService
         MetricExtrema? min = filtered.Length > 0 ? BuildExtrema(filtered, findMaximum: false) : null;
         MetricExtrema? max = filtered.Length > 0 ? BuildExtrema(filtered, findMaximum: true) : null;
 
+        var atOrAboveCount = filtered.Count(entry => IsHigh(entry, settings));
+        var distribution = new ThresholdDistribution(
+            filtered.Length - atOrAboveCount,
+            atOrAboveCount);
+
         var highPressureDaysCount = filtered
-            .Where(entry => entry.Sys >= settings.HighSysThreshold || entry.Dia >= settings.HighDiaThreshold)
+            .Where(entry => IsHigh(entry, settings))
             .Select(LocalDate)
             .Distinct()
             .Count();
@@ -60,6 +65,7 @@ public sealed class AnalyticsService : IAnalyticsService
             evening,
             min,
             max,
+            distribution,
             highPressureDaysCount,
             series);
     }
@@ -102,6 +108,9 @@ public sealed class AnalyticsService : IAnalyticsService
 
     private static bool IsTag(MeasurementEntry entry, string tag) =>
         string.Equals(entry.ContextTag?.Trim(), tag, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsHigh(MeasurementEntry entry, AppSettings settings) =>
+        entry.Sys >= settings.HighSysThreshold || entry.Dia >= settings.HighDiaThreshold;
 
     private static MetricAverage CalculateAverage(IReadOnlyList<MeasurementEntry> entries)
     {
