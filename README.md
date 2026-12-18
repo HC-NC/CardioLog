@@ -88,15 +88,16 @@ The installed web app has its own local storage container. Export a JSON backup 
 
 ## Connect `LogPressure` to Apple Health (optional)
 
-CardioLog does not write to Apple Health directly. When enabled, it asks iOS to run a Shortcut after a reading is saved, passing the values as text in the form `Sys;Dia;Pulse` (for example `128;82;69`).
+CardioLog does not write to Apple Health directly. When enabled, it asks iOS to run a Shortcut after a reading is saved, passing the values as text in the form `Sys;Dia;Pulse;Date` (for example `128;82;69;2026-12-08 21:07`), where `Date` is the reading's local timestamp in `yyyy-MM-dd HH:mm` format.
 
 1. In the iPhone **Shortcuts** app, create a new shortcut and name it `LogPressure`.
 2. In the shortcut details, allow it to receive **Text** input from Quick Actions so the URL-provided values are accepted.
-3. Add a **Split Text** action, split the Shortcut Input by the custom separator `;`, and keep the three resulting items.
+3. Add a **Split Text** action, split the Shortcut Input by the custom separator `;`, and keep the four resulting items.
 4. Add a **Log Health Sample** action for **Blood Pressure**:
    - systolic = item 1 from the split text;
-   - diastolic = item 2.
-5. Optionally add a **Log Health Sample** action for **Heart Rate** using item 3. Available sample types depend on the iOS version.
+   - diastolic = item 2;
+   - **Date** = item 4 (the reading's local `yyyy-MM-dd HH:mm` timestamp).
+5. Optionally add a **Log Health Sample** action for **Heart Rate** using item 3 for the value and item 4 for its **Date** field. Available sample types depend on the iOS version.
 6. In CardioLog, open **Settings → Apple Health Shortcuts**, enable the bridge, set the shortcut name to `LogPressure`, and save.
 7. Save a test reading. iOS may ask for permission the first time the shortcut runs; approve it and verify the sample in the Health app.
 

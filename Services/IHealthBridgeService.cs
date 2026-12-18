@@ -3,7 +3,7 @@ using CardioLog.Models;
 namespace CardioLog.Services;
 
 /// <summary>
-/// Opens an Apple Shortcuts automation with a reading encoded as <c>Sys;Dia;Pulse</c>.
+/// Opens an Apple Shortcuts automation with a reading encoded as <c>Sys;Dia;Pulse;Date</c>.
 /// Launching is best-effort because iOS may decline custom-scheme navigation.
 /// </summary>
 public interface IHealthBridgeService
