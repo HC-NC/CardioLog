@@ -43,8 +43,8 @@
     <script src="js/interop.js"></script>
     <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
     <script>
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
+        if (window.cardioLog && window.cardioLog.pwa) {
+            window.cardioLog.pwa.initServiceWorker();
         }
     </script>
 </body>

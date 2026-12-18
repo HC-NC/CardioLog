@@ -105,6 +105,11 @@ public enum LocalizationKey
     SafetyNoticeBackupAction,
     SafetyNoticeDismiss,
 
+    // PWA update banner
+    UpdateBannerAria,
+    UpdateAvailable,
+    UpdateReload,
+
     // Period selector
     PeriodGroupAria,
     PeriodDays7,

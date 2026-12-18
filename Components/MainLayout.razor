@@ -3,7 +3,7 @@
 @inject IStorageService Storage
 @inject IJSRuntime JS
 @inject NavigationManager Nav
-@implements IDisposable
+@implements IAsyncDisposable
 
 @if (_ready)
 {
@@ -22,6 +22,19 @@
         </header>
 
         <main class="app-main" id="main-content">
+            @if (_updateAvailable)
+            {
+                <aside class="update-banner no-print" aria-label="@Loc[LocalizationKey.UpdateBannerAria]">
+                    <p class="update-banner-text" role="status">@Loc[LocalizationKey.UpdateAvailable]</p>
+                    <button type="button"
+                            class="btn btn-primary btn-compact update-banner-action"
+                            disabled="@_applyingUpdate"
+                            @onclick="ApplyUpdateAsync">
+                        @Loc[LocalizationKey.UpdateReload]
+                    </button>
+                </aside>
+            }
+
             @if (ShowSafetyNotice)
             {
                 <aside class="safety-notice no-print" aria-label="@Loc[LocalizationKey.SafetyNoticeAria]">
@@ -69,6 +82,9 @@
     private bool _disposed;
     private bool _safetyDismissed;
     private bool _isStandalone = true;
+    private bool _updateAvailable;
+    private bool _applyingUpdate;
+    private DotNetObjectReference<MainLayout>? _updateListenerReference;
     private AppSettings _settings = new();
     private StoragePersistenceStatus _storageStatus = new(false, false);
     private int _readingCount;
@@ -88,6 +104,16 @@
     {
         Loc.OnLanguageChanged += HandleLanguageChanged;
         Nav.LocationChanged += HandleLocationChanged;
+
+        try
+        {
+            _updateListenerReference = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("cardioLog.pwa.registerUpdateListener", _updateListenerReference);
+        }
+        catch (Exception)
+        {
+            // Service-worker update prompts are optional; the app still works offline.
+        }
 
         try
         {
@@ -163,13 +189,64 @@
         _safetyDismissed = true;
     }
 
+    [JSInvokable]
+    public Task OnUpdateAvailable()
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        return InvokeAsync(() =>
+        {
+            _updateAvailable = true;
+            StateHasChanged();
+        });
+    }
+
+    private async Task ApplyUpdateAsync()
+    {
+        if (_applyingUpdate)
+        {
+            return;
+        }
+
+        _applyingUpdate = true;
+        StateHasChanged();
+
+        try
+        {
+            await JS.InvokeVoidAsync("cardioLog.pwa.applyUpdate");
+        }
+        catch (Exception)
+        {
+            _applyingUpdate = false;
+            StateHasChanged();
+        }
+    }
+
     private static string NormalizeTheme(string? theme) =>
         theme is "light" or "dark" ? theme : "auto";
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _disposed = true;
         Loc.OnLanguageChanged -= HandleLanguageChanged;
         Nav.LocationChanged -= HandleLocationChanged;
+
+        if (_updateListenerReference is not null)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("cardioLog.pwa.unregisterUpdateListener", _updateListenerReference);
+            }
+            catch (Exception)
+            {
+                // Ignore interop teardown failures while the app is closing.
+            }
+
+            _updateListenerReference.Dispose();
+            _updateListenerReference = null;
+        }
     }
 }

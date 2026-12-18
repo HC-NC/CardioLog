@@ -13,6 +13,11 @@
     let databasePromise = null;
     let autoAdvanceInstalled = false;
     let persistenceStatus = { supported: false, persisted: false };
+    let serviceWorkerRegistration = null;
+    let updateListener = null;
+    let updatePending = false;
+    let reloadRequested = false;
+    let reloading = false;
     const chartInstances = new WeakMap();
 
     function requestToPromise(request) {
@@ -113,6 +118,124 @@
         } catch (error) {
             return false;
         }
+    }
+
+    function notifyUpdateAvailable() {
+        if (!updateListener) {
+            return;
+        }
+
+        try {
+            Promise.resolve(updateListener.invokeMethodAsync('OnUpdateAvailable'))
+                .catch(() => {});
+        } catch (error) {
+            // The layout may be tearing down while the service worker updates.
+        }
+    }
+
+    function markUpdateAvailable() {
+        if (updatePending) {
+            return;
+        }
+
+        updatePending = true;
+        notifyUpdateAvailable();
+    }
+
+    function trackInstallingWorker(worker) {
+        if (!worker) {
+            return;
+        }
+
+        const checkInstalled = () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+                markUpdateAvailable();
+            }
+        };
+
+        checkInstalled();
+        worker.addEventListener('statechange', checkInstalled);
+    }
+
+    function initServiceWorker() {
+        if (!('serviceWorker' in navigator)) {
+            return;
+        }
+
+        try {
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                // Only the explicit Reload action may reload, and only once.
+                if (!reloadRequested || reloading) {
+                    return;
+                }
+
+                reloading = true;
+                window.location.reload();
+            });
+
+            navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' })
+                .then((registration) => {
+                    serviceWorkerRegistration = registration;
+
+                    if (registration.waiting && navigator.serviceWorker.controller) {
+                        markUpdateAvailable();
+                    }
+
+                    if (registration.installing) {
+                        trackInstallingWorker(registration.installing);
+                    }
+
+                    registration.addEventListener('updatefound', () => {
+                        trackInstallingWorker(registration.installing);
+                    });
+                })
+                .catch((error) => {
+                    console.warn('CardioLog: service worker registration failed.', error);
+                });
+        } catch (error) {
+            console.warn('CardioLog: service worker is unavailable.', error);
+        }
+    }
+
+    function registerUpdateListener(dotNetRef) {
+        updateListener = dotNetRef || null;
+
+        if (updatePending) {
+            notifyUpdateAvailable();
+        }
+    }
+
+    function unregisterUpdateListener(dotNetRef) {
+        if (!dotNetRef || updateListener === dotNetRef) {
+            updateListener = null;
+        }
+    }
+
+    function applyUpdate() {
+        reloadRequested = true;
+
+        const waiting = serviceWorkerRegistration && serviceWorkerRegistration.waiting;
+        if (waiting) {
+            try {
+                waiting.postMessage({ type: 'SKIP_WAITING' });
+                window.setTimeout(() => {
+                    if (!reloading) {
+                        reloading = true;
+                        window.location.reload();
+                    }
+                }, 3000);
+                return true;
+            } catch (error) {
+                // Fall through to a single manual reload below.
+            }
+        }
+
+        if (!reloading) {
+            reloading = true;
+            window.location.reload();
+        }
+
+        return true;
     }
 
     async function getAllMeasurements() {
@@ -609,7 +732,11 @@
             getPersistenceStatus
         },
         pwa: {
-            isStandalone
+            isStandalone,
+            initServiceWorker,
+            registerUpdateListener,
+            unregisterUpdateListener,
+            applyUpdate
         },
         shortcuts: {
             launch: launchShortcut

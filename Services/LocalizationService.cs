@@ -113,6 +113,10 @@ public sealed class LocalizationService : ILocalizationService
             [LocalizationKey.SafetyNoticeBackupAction] = "Open backup settings",
             [LocalizationKey.SafetyNoticeDismiss] = "Dismiss safety notice",
 
+            [LocalizationKey.UpdateBannerAria] = "Application update",
+            [LocalizationKey.UpdateAvailable] = "Update available",
+            [LocalizationKey.UpdateReload] = "Reload",
+
             [LocalizationKey.PeriodGroupAria] = "Analytics period",
             [LocalizationKey.PeriodDays7] = "7D",
             [LocalizationKey.PeriodDays14] = "14D",
@@ -419,6 +423,9 @@ public sealed class LocalizationService : ILocalizationService
             [LocalizationKey.SafetyNoticeStorageNotPersisted] = "Браузер не гарантирует постоянное хранение ваших показаний.",
             [LocalizationKey.SafetyNoticeBackupAction] = "Открыть настройки резервных копий",
             [LocalizationKey.SafetyNoticeDismiss] = "Скрыть уведомление",
+            [LocalizationKey.UpdateBannerAria] = "Обновление приложения",
+            [LocalizationKey.UpdateAvailable] = "Доступно обновление",
+            [LocalizationKey.UpdateReload] = "Перезагрузить",
             [LocalizationKey.PeriodGroupAria] = "Период аналитики",
             [LocalizationKey.PeriodDays7] = "7 дн.",
             [LocalizationKey.PeriodDays14] = "14 дн.",
